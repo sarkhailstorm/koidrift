@@ -1,5 +1,5 @@
 // Offline support for the self-hosted web build. Bump VERSION on every release.
-const VERSION = 'koidrift-1.0.0';
+const VERSION = 'koidrift-1.0.1';
 const FILES = [
   './', 'index.html', 'css/styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/main.js', 'js/ui.js', 'js/audio.js', 'js/save.js', 'js/themes.js', 'js/config.js', 'js/platform.js',

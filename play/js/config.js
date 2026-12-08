@@ -1,6 +1,6 @@
 // Build-time configuration. Edit before each release (see docs/LAUNCH_PLAYBOOK.md).
 export const CONFIG = {
-  version: '1.0.0',
+  version: '1.0.1',
 
   // 'auto' detects: Capacitor app -> 'native'; CrazyGames/Poki SDK present -> that portal;
   // localhost or ?dev -> 'dev' (simulated ads and purchases); otherwise 'web' (no ads).
@@ -12,14 +12,14 @@ export const CONFIG = {
   supportEmail: 'hello@fernpal.com',
 
   admob: {
-    // true = Google's public test ads. Set to false only in the production build.
+    // true = Google's public test ads (closed test). Set to false only in the production build.
     testing: true,
-    // Google's official sample IDs. Replace with your own from the AdMob console.
+    // Android: Koi Drift's own AdMob IDs. iOS: Google's sample IDs until the iOS app is added in AdMob.
     // appId (with "~") goes into the native projects: run `npm run native:patch` after changing it.
     android: {
-      appId: 'ca-app-pub-3940256099942544~3347511713',
-      interstitial: 'ca-app-pub-3940256099942544/1033173712',
-      rewarded: 'ca-app-pub-3940256099942544/5224354917',
+      appId: 'ca-app-pub-2783875129191484~9979525155',
+      interstitial: 'ca-app-pub-2783875129191484/2847527634',
+      rewarded: 'ca-app-pub-2783875129191484/1889282140',
     },
     ios: {
       appId: 'ca-app-pub-3940256099942544~1458002511',
