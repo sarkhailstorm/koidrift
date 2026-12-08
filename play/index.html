@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#8fd0a0" />
+  <meta name="description" content="Koi Drift is a calm puzzle game. Untangle the pond and guide every koi to its bowl." />
+  <title>Koi Drift</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div id="app">
+    <header id="hud" class="hud" hidden>
+      <button id="btn-menu" class="icon-btn" data-icon="menu" aria-label="Menu"></button>
+      <div class="hud-center">
+        <div class="hud-level"><span id="hud-level">Level 1</span><span id="hud-tier" class="tier" hidden></span></div>
+        <div class="progress" aria-hidden="true"><div id="hud-progress"></div></div>
+      </div>
+      <button class="coin-pill" data-action="shop" aria-label="Coins. Open shop"><span class="coin"></span><b>0</b></button>
+    </header>
+
+    <footer id="boosters" class="boosters" hidden>
+      <button class="booster" data-b="undo" data-icon="undo"><span class="b-label">Undo</span><span class="badge"></span></button>
+      <button class="booster" data-b="scoop" data-icon="scoop"><span class="b-label">Scoop</span><span class="badge"></span></button>
+      <button class="booster" data-b="slot" data-icon="slot"><span class="b-label">+1 Spot</span><span class="badge"></span></button>
+    </footer>
+
+    <section id="home" class="home" hidden>
+      <div class="home-top">
+        <button id="home-settings" class="icon-btn" data-icon="gear" aria-label="Settings"></button>
+        <button class="coin-pill" data-action="shop" aria-label="Coins. Open shop"><span class="coin"></span><b>0</b></button>
+      </div>
+      <div class="logo">
+        <svg class="logo-koi" viewBox="0 0 120 60" aria-hidden="true">
+          <path d="M14 30 L0 14 Q6 30 0 46 Z" fill="#ff8f80" stroke="#a8262b" stroke-width="2" stroke-linejoin="round" />
+          <path d="M108 30 C106 18 80 12 60 13 C42 14 26 22 16 30 C26 38 42 46 60 47 C80 48 106 42 108 30 Z" fill="#ef4b4b" stroke="#a8262b" stroke-width="2.5" />
+          <ellipse cx="62" cy="24" rx="12" ry="6" fill="#fff" opacity=".85" />
+          <ellipse cx="40" cy="34" rx="8" ry="5" fill="#fff" opacity=".85" />
+          <circle cx="96" cy="24" r="2.6" fill="#1b1d22" />
+          <circle cx="96" cy="36" r="2.6" fill="#1b1d22" />
+        </svg>
+        <h1>Koi <span>Drift</span></h1>
+      </div>
+      <p class="tagline">Untangle the pond. Guide every koi home.</p>
+      <button id="btn-play" class="btn primary huge" data-icon="play"><span id="play-label">Play</span></button>
+      <div class="home-tiles">
+        <button id="btn-daily" class="tile" data-icon="gift"><span>Daily gift</span><i class="dot" hidden></i></button>
+        <button class="tile" data-action="shop" data-icon="shop"><span>Shop</span></button>
+        <button id="btn-themes" class="tile" data-icon="pond"><span>Ponds</span></button>
+      </div>
+    </section>
+
+    <div id="coach" class="coach" role="status" hidden></div>
+    <div id="hand" class="hand" aria-hidden="true" hidden>
+      <svg viewBox="0 0 64 64" width="58" height="58"><path d="M24 5c-3 0-5 2.2-5 5v23l-4.5-4.3c-2.1-2-5.3-1.9-7.2.2-1.8 2-1.7 5 .2 7l14 15.6c2.6 2.9 6.2 4.5 10 4.5h8.3c7.3 0 13.2-5.9 13.2-13.2V30c0-2.8-2.2-5-5-5s-5 2.2-5 5v-2.5c0-2.8-2.2-5-5-5s-5 2.2-5 5V26c0-2.8-2.2-5-5-5-1 0-1.9.3-2.6.7V10c0-2.8-2-5-5-5Z" fill="#fff" stroke="#17423d" stroke-width="3.2" stroke-linejoin="round"/></svg>
+    </div>
+    <div id="modal-root"></div>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <div id="loading" class="loading"><div class="spinner"></div></div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
