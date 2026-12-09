@@ -1,7 +1,7 @@
 import { generateLevel, coinsForLevel, levelTier, INTRO, timeLimit, starsFor } from './core/levels.js';
 import { Game } from './core/game.js';
 import { Renderer } from './render/renderer.js';
-import { drawKoi, drawStone, drawIce } from './render/art.js';
+import { drawKoi, drawStone, drawIce, drawSpin } from './render/art.js';
 import { sound } from './audio.js';
 import {
   save, persist, addCoins, spendCoins, grant, resetSave,
@@ -23,6 +23,9 @@ const BOOSTER_HELP = {
 const PENALTY_MS = 2000; // tapping a blocked or frozen koi
 const CONTINUE_MS = 20000; // "+20 seconds" after time runs out
 const START_GRACE_MS = 1000; // the clock waits while the pond fills in
+const COMBO_WINDOW_MS = 2000; // a combo continues while each move comes within this time
+const COMBO_EVERY = 4; // every 4th move in a row earns
+const COMBO_BONUS_MS = 2000; // +2 seconds
 
 const canvas = document.getElementById('stage');
 const renderer = new Renderer(canvas);
@@ -35,6 +38,10 @@ const S = {
   timeAdded: false,
   shownSec: -1,
   adShowing: false,
+  // quick-move combo
+  combo: 0,
+  comboLeft: 0,
+  bestCombo: 0,
   screen: 'loading',
   n: 1,
   level: null,
@@ -205,6 +212,10 @@ function startLevel(n) {
   S.grace = START_GRACE_MS;
   S.timeAdded = false;
   S.shownSec = -1;
+  S.combo = 0;
+  S.comboLeft = 0;
+  S.bestCombo = 0;
+  renderCombo();
   S.screen = 'play';
   renderer.scoopMode = false;
   ui.hide('#home');
@@ -235,6 +246,7 @@ function startLevel(n) {
   startTutorial(n);
   const tips = [];
   if (S.limit && !save.seenTips.timer) tips.push('timer');
+  if (S.limit && n >= 6 && !save.seenTips.combo) tips.push('combo');
   const intro = INTRO[n];
   if (intro && !save.seenTips[intro]) tips.push(intro);
   if (tips.length) setTimeout(() => S.n === n && S.screen === 'play' && showTips(tips), 650);
@@ -259,6 +271,10 @@ function clockFrame(now) {
     return;
   }
   S.timeLeft -= dt;
+  if (S.comboLeft > 0) {
+    S.comboLeft -= dt;
+    if (S.comboLeft <= 0) breakCombo();
+  }
   if (S.timeLeft <= 0) {
     S.timeLeft = 0;
     renderClock();
@@ -309,6 +325,41 @@ function timePenalty() {
   renderClock();
 }
 
+/** A successful move: keeps a quick combo going, and every COMBO_EVERY-th move adds time. */
+function comboMove() {
+  if (!S.limit || S.game.status !== 'playing') return;
+  S.combo = S.comboLeft > 0 ? S.combo + 1 : 1;
+  S.comboLeft = COMBO_WINDOW_MS;
+  S.bestCombo = Math.max(S.bestCombo, S.combo);
+  const bonus = S.combo % COMBO_EVERY === 0;
+  if (bonus) {
+    S.timeLeft += COMBO_BONUS_MS;
+    renderClock();
+    timePop(`+${COMBO_BONUS_MS / 1000}s`, true);
+    sound.play('combo', Math.min(4, S.combo / COMBO_EVERY - 1));
+    haptic('light');
+  }
+  renderCombo(bonus);
+}
+
+function breakCombo() {
+  S.combo = 0;
+  S.comboLeft = 0;
+  renderCombo();
+}
+
+function renderCombo(burst = false) {
+  const el = ui.$('#hud-combo');
+  if (!el) return;
+  el.hidden = S.combo < 2;
+  if (el.hidden) return;
+  el.textContent = `×${S.combo}`;
+  el.classList.toggle('hot', S.combo >= COMBO_EVERY);
+  el.classList.remove('bump', 'burst');
+  void el.offsetWidth;
+  el.classList.add(burst ? 'burst' : 'bump');
+}
+
 function onTimeUp() {
   const g = S.game;
   if (!g || g.status !== 'playing') return;
@@ -354,7 +405,11 @@ function onBoardTap(x, y) {
   const res = g.tap(id);
   renderer.handle(res.events);
   feedback(res);
-  if (res.reason === 'blocked' || res.reason === 'frozen') timePenalty();
+  if (res.ok) comboMove();
+  else if (res.reason === 'blocked' || res.reason === 'frozen') {
+    breakCombo();
+    timePenalty();
+  }
   afterMove();
 }
 
@@ -382,6 +437,9 @@ function feedback(res) {
         break;
       case 'reveal':
         setTimeout(() => sound.play('reveal'), 150);
+        break;
+      case 'spin':
+        setTimeout(() => sound.play('spin'), 120);
         break;
       case 'noRoom':
         sound.play('warn');
@@ -428,7 +486,7 @@ function onWin() {
   platform.happyTime();
   track('level_complete', {
     level: n, moves: S.game.moves, boosters: S.boostersUsed, seconds: Math.round((Date.now() - S.startedAt) / 1000),
-    stars, time_left: Math.round(S.timeLeft / 1000),
+    stars, time_left: Math.round(S.timeLeft / 1000), best_combo: S.bestCombo,
   });
 
   const tier = levelTier(n);
@@ -523,6 +581,7 @@ function onFail() {
   track('level_fail', { level: S.n, reason: g.failReason, moves: g.moves });
   const canAd = platform.rewardedAvailable() && S.adContinues < 2;
   if (g.failReason === 'time') return timeUpModal(canAd);
+  if (g.failReason === 'jammed') return jamModal(canAd);
   const title = g.failReason === 'full' ? 'Out of space!' : 'No moves left!';
   const text = g.failReason === 'full' ? 'Every waiting spot is taken.' : 'The waiting spots are full and no free koi matches a bowl.';
   ui.modal({
@@ -558,24 +617,81 @@ function onFail() {
           continueLevel('coins');
         },
       },
-      ...(g.canUndo()
+      ...undoButton(),
+      { label: 'Try again', cls: 'ghost', icon: 'restart', onClick: (close) => { close(); track('level_restart', { level: S.n }); startLevel(S.n); } },
+    ],
+  });
+}
+
+function undoButton() {
+  if (!S.game.canUndo()) return [];
+  return [{
+    label: save.boosters.undo > 0 ? `Undo last move (${save.boosters.undo} left)` : `Undo last move · ${BOOSTER_COST.undo} coins`,
+    disabled: save.boosters.undo <= 0 && save.coins < BOOSTER_COST.undo,
+    onClick: (close) => {
+      if (save.boosters.undo > 0) save.boosters.undo--;
+      else if (!spendCoins(BOOSTER_COST.undo)) return;
+      persist();
+      close();
+      S.game.undo();
+      renderer.resync();
+      S.busy = false;
+      S.boostersUsed++;
+      track('booster_used', { type: 'undo', from: 'fail' });
+      refreshHUD();
+    },
+  }];
+}
+
+/** Every koi left in the pond is blocked: scoop one out, undo, or start over. */
+function jamModal(canAd) {
+  const cost = BOOSTER_COST.scoop;
+  const have = save.boosters.scoop;
+  const scoopNow = (close) => {
+    close();
+    S.game.unjam();
+    S.busy = false;
+    applyBooster('scoop');
+  };
+  ui.modal({
+    title: 'Pond jammed!',
+    dismissible: false,
+    html: '<p>No koi can swim out: every one is blocked.</p><p>Scoop one out to keep going?</p>',
+    buttons: [
+      ...(canAd && have <= 0
         ? [{
-            label: save.boosters.undo > 0 ? `Undo last move (${save.boosters.undo} left)` : `Undo last move · ${BOOSTER_COST.undo} coins`,
-            disabled: save.boosters.undo <= 0 && save.coins < BOOSTER_COST.undo,
-            onClick: (close) => {
-              if (save.boosters.undo > 0) save.boosters.undo--;
-              else if (!spendCoins(BOOSTER_COST.undo)) return;
-              persist();
-              close();
-              S.game.undo();
-              renderer.resync();
-              S.busy = false;
-              S.boostersUsed++;
-              track('booster_used', { type: 'undo', from: 'fail' });
-              refreshHUD();
+            label: 'Scoop a koi',
+            cls: 'reward',
+            icon: 'ad',
+            onClick: async (close, btn) => {
+              btn.disabled = true;
+              track('ad_requested', { format: 'rewarded', placement: 'continue_jam' });
+              const ok = await platform.showRewarded('continue_jam');
+              if (ok) {
+                S.adContinues++;
+                save.boosters.scoop++;
+                persist();
+                track('ad_shown', { format: 'rewarded', placement: 'continue_jam' });
+                scoopNow(close);
+              } else btn.disabled = false;
             },
           }]
         : []),
+      {
+        label: have > 0 ? `Scoop a koi (${have} left)` : `Scoop a koi · ${cost} coins`,
+        cls: 'gold',
+        disabled: have <= 0 && save.coins < cost,
+        onClick: (close) => {
+          if (save.boosters.scoop <= 0) {
+            if (!spendCoins(cost)) return;
+            save.boosters.scoop++;
+            persist();
+            ui.setCoins(save.coins, true);
+          }
+          scoopNow(close);
+        },
+      },
+      ...undoButton(),
       { label: 'Try again', cls: 'ghost', icon: 'restart', onClick: (close) => { close(); track('level_restart', { level: S.n }); startLevel(S.n); } },
     ],
   });
@@ -652,7 +768,7 @@ function onBooster(b) {
   if (!g || S.busy || g.status !== 'playing') return;
   sound.play('click');
   if (b === 'scoop' && S.scoop) {
-    exitScoop();
+    exitScoop(true);
     return;
   }
   if (b === 'undo' && !g.canUndo()) return ui.toast('Nothing to undo yet');
@@ -702,11 +818,13 @@ function doScoop(id) {
   afterMove();
 }
 
-function exitScoop() {
+function exitScoop(cancelled = false) {
   S.scoop = false;
   renderer.scoopMode = false;
   ui.hideCoach();
   refreshBoosters();
+  // Cancelling a scoop in a jammed pond brings the jam screen back.
+  if (cancelled && S.game && S.game.checkJam()) afterMove();
 }
 
 function offerBooster(b) {
@@ -823,6 +941,8 @@ function showTips(kinds) {
     stones: ['Stones', "Stones never move. Koi can't swim through them, so plan around them."],
     ice: ['Frozen koi', 'Ice melts a little each time another koi leaves the pond. The number shows how many more need to leave.'],
     mystery: ['Mystery koi', 'Their color stays hidden until nothing blocks their way.'],
+    spinner: ['Spinner koi', 'Spinner koi turn a quarter turn clockwise every time another koi leaves the pond. Free each one while it faces an open way out, or the pond can jam!'],
+    combo: ['Combos', `Make quick moves in a row without tapping a blocked koi. Every ${COMBO_EVERY} in a row adds ${COMBO_BONUS_MS / 1000} seconds to the clock!`],
   };
   const [title, text] = tips[kind];
   save.seenTips[kind] = true;
@@ -838,10 +958,12 @@ function showTips(kinds) {
 
 /** Small picture for feature tips, drawn with the same art as the game. */
 function illustration(kind) {
-  if (kind === 'timer') {
+  if (kind === 'timer' || kind === 'combo') {
     const d = document.createElement('div');
     d.className = 'tip-clock';
-    d.innerHTML = `${ui.ICONS.clock}<span>${fmtTime(S.limit * 1000)}</span>`;
+    d.innerHTML = kind === 'timer'
+      ? `${ui.ICONS.clock}<span>${fmtTime(S.limit * 1000)}</span>`
+      : `<span class="tip-combo">×${COMBO_EVERY}</span><span>+${COMBO_BONUS_MS / 1000}s</span>`;
     return d;
   }
   const c = document.createElement('canvas');
@@ -861,6 +983,18 @@ function illustration(kind) {
   } else if (kind === 'ice') {
     drawKoi(ctx, 110, 45, 62, 0, 4, { seed: 5 });
     drawIce(ctx, 110, 45, 70, 3, 0);
+  } else if (kind === 'spinner') {
+    drawKoi(ctx, 58, 45, 58, -Math.PI / 2, 5, { seed: 4 });
+    drawSpin(ctx, 58, 45, 70, 0);
+    drawKoi(ctx, 162, 45, 58, 0, 5, { seed: 4 });
+    drawSpin(ctx, 162, 45, 70, 0);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(100, 36);
+    ctx.lineTo(118, 45);
+    ctx.lineTo(100, 54);
+    ctx.closePath();
+    ctx.fill();
   } else {
     drawKoi(ctx, 70, 45, 62, 0, 0, { seed: 2, mystery: true });
     drawKoi(ctx, 155, 45, 62, 0, 5, { seed: 2 });
@@ -902,7 +1036,7 @@ function openSettings() {
         ${platform.canRestore() ? '<button data-act="restore">Restore purchases</button>' : ''}
         <button data-act="reset">Reset progress</button>
       </div>
-      <div class="version">Koi Drift v${CONFIG.version} · ${platform.name}</div>`,
+      <div class="version">Koi Rush v${CONFIG.version} · ${platform.name}</div>`,
   });
   for (const el of m.el.querySelectorAll('.toggle')) {
     el.onclick = () => {

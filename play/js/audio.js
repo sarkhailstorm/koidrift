@@ -180,6 +180,14 @@ class Sound {
       case 'timeup':
         [6, 4, 2].forEach((n, k) => this._tone(PENTA[n], { type: 'triangle', dur: 0.22, gain: 0.22, when: k * 0.1 }));
         break;
+      case 'spin':
+        this._noise({ dur: 0.18, gain: 0.07, freq: 1800, q: 3, sweep: 1.6 });
+        break;
+      case 'combo': {
+        const i = Math.min(PENTA.length - 3, 5 + (arg || 0));
+        [0, 2].forEach((d, k) => this._tone(PENTA[i + d], { dur: 0.22, gain: 0.16, when: k * 0.06 }));
+        break;
+      }
       case 'booster':
         [3, 5, 7].forEach((n, k) => this._tone(PENTA[n], { dur: 0.25, gain: 0.16, when: k * 0.05 }));
         break;

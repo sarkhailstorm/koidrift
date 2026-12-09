@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#8fd0a0" />
-  <meta name="description" content="Koi Drift is a calm puzzle game. Untangle the pond and guide every koi to its bowl." />
-  <title>Koi Drift</title>
+  <meta name="description" content="Koi Rush is a koi puzzle game. Untangle the pond, sort every koi into its bowl and beat the clock." />
+  <title>Koi Rush</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -21,7 +21,7 @@
         <div class="hud-level"><span id="hud-level">Level 1</span><span id="hud-tier" class="tier" hidden></span></div>
         <div class="hud-row">
           <div class="progress" aria-hidden="true"><div id="hud-progress"></div></div>
-          <div id="hud-timer" class="timer" role="timer" aria-label="Time left" data-icon="clock" hidden><b>0:00</b></div>
+          <div id="hud-timer" class="timer" role="timer" aria-label="Time left" data-icon="clock" hidden><b>0:00</b><span id="hud-combo" class="combo" aria-label="Combo" hidden></span></div>
         </div>
       </div>
       <button class="coin-pill" data-action="shop" aria-label="Coins. Open shop"><span class="coin"></span><b>0</b></button>
@@ -47,9 +47,9 @@
           <circle cx="96" cy="24" r="2.6" fill="#1b1d22" />
           <circle cx="96" cy="36" r="2.6" fill="#1b1d22" />
         </svg>
-        <h1>Koi <span>Drift</span></h1>
+        <h1>Koi <span>Rush</span></h1>
       </div>
-      <p class="tagline">Untangle the pond. Guide every koi home.</p>
+      <p class="tagline">Untangle the pond. Beat the clock.</p>
       <button id="btn-play" class="btn primary huge" data-icon="play"><span id="play-label">Play</span></button>
       <div class="home-tiles">
         <button id="btn-daily" class="tile" data-icon="gift"><span>Daily gift</span><i class="dot" hidden></i></button>

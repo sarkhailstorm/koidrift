@@ -1,4 +1,4 @@
-// Koi Drift rules engine. Pure logic: no DOM, no timing. Every action returns a list of
+// Koi Rush rules engine. Pure logic: no DOM, no timing. Every action returns a list of
 // events that the renderer turns into animation and the audio layer turns into sound.
 
 export const DR = [-1, 0, 1, 0]; // up, right, down, left
@@ -31,6 +31,7 @@ export class Game {
       color: f.color,
       ice: f.ice || 0,
       mystery: !!f.mystery,
+      spin: !!f.spin, // turns a quarter clockwise each time another koi leaves the pond
       revealed: !f.mystery,
       loc: 'pond', // pond | hold | bowl | done
       bowl: -1,
@@ -176,6 +177,27 @@ export class Game {
     return { ok: true, events: [{ type: 'slots', n }] };
   }
 
+  /** True when koi are left in the pond but none of them can swim out. */
+  isJammed() {
+    return this.status === 'playing' && this.pondCount() > 0 && !this.fish.some((f) => this.isFree(f));
+  }
+
+  /** Marks a jammed pond as failed. Returns true if it was jammed. */
+  checkJam() {
+    if (!this.isJammed()) return false;
+    this.status = 'failed';
+    this.failReason = 'jammed';
+    return true;
+  }
+
+  /** Continue a jammed pond (the player then scoops a koi out). */
+  unjam() {
+    if (this.status !== 'failed' || this.failReason !== 'jammed') return false;
+    this.status = 'playing';
+    this.failReason = null;
+    return true;
+  }
+
   /** The level clock ran out (the clock itself lives in the UI layer). */
   timeUp() {
     if (this.status !== 'playing') return { ok: false, events: [] };
@@ -250,6 +272,7 @@ export class Game {
       events.push({ type: 'toHold', id: f.id, slot: dest.slot });
     }
     this._tickIce(events);
+    this._turnSpinners(events);
     this._updateReveal(events);
     this._checkEnd(events);
     return { ok: true, events };
@@ -301,6 +324,17 @@ export class Game {
     }
   }
 
+  _turnSpinners(events) {
+    const ids = [];
+    for (const f of this.fish) {
+      if (f.loc === 'pond' && f.spin) {
+        f.dir = (f.dir + 1) % 4;
+        ids.push(f.id);
+      }
+    }
+    if (ids.length) events.push({ type: 'spin', ids });
+  }
+
   _updateReveal(events) {
     for (const f of this.fish) {
       if (f.loc === 'pond' && !f.revealed && !this.blocker(f)) {
@@ -322,7 +356,9 @@ export class Game {
         this.status = 'failed';
         this.failReason = 'stuck';
         events.push({ type: 'fail', reason: 'stuck' });
+        return;
       }
     }
+    if (this.checkJam()) events.push({ type: 'fail', reason: 'jammed' });
   }
 }

@@ -1,7 +1,7 @@
 // Canvas renderer. The rules engine is authoritative and changes state instantly; the renderer
 // turns its event stream into timed animation (swim out, leap, bowl departures and arrivals).
 
-import { drawKoi, drawSymbol, drawStone, drawIce, drawLilyPad, drawBowl, roundRect, KOI_COLORS } from './art.js';
+import { drawKoi, drawSymbol, drawStone, drawIce, drawSpin, drawLilyPad, drawBowl, roundRect, KOI_COLORS } from './art.js';
 import { DR, DC } from '../core/game.js';
 
 const DIR_ANGLE = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
@@ -355,6 +355,12 @@ export class Renderer {
           if (v) v.fx = { type: 'shake', t0: now, dur: 300, amp: this.L.cell * 0.07 };
           break;
         }
+        case 'spin':
+          for (const id of ev.ids) {
+            const v = this.fv.get(id);
+            if (v) this._ring(v.x, v.y, this.L.cell * 0.3, 'rgba(214,196,255,.85)', now + 120, 420);
+          }
+          break;
         case 'thaw':
         case 'reveal': {
           const v = this.fv.get(ev.id);
@@ -844,6 +850,7 @@ export class Renderer {
       ctx.restore();
     }
     drawKoi(this.ctx, x, y, s, v.a, f.color, { phase: v.phase, swim, seed: f.id * 7 + 1, mystery, alpha, lift });
+    if (f.loc === 'pond' && f.spin) drawSpin(ctx, x, y, this.L.cell, now, alpha);
     if (f.loc === 'pond' && f.ice > 0) drawIce(ctx, x, y, this.L.cell, f.ice, now);
     if (this.colorblind && !mystery && s > 14) {
       ctx.save();

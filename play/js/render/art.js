@@ -281,6 +281,56 @@ export function drawIce(ctx, x, y, size, n, t) {
   ctx.restore();
 }
 
+/**
+ * Spinner koi marker: two curved arrows circling clockwise around the koi, the way it will turn.
+ * `t` (ms) drives a slow rotation; pass 0 for a still picture.
+ */
+export function drawSpin(ctx, x, y, size, t, alpha = 1) {
+  const r = size * 0.47;
+  const w = Math.max(2, size * 0.07);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((t / 2600) % (Math.PI * 2));
+  ctx.globalAlpha *= alpha;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let k = 0; k < 2; k++) {
+    const a0 = k * Math.PI + 0.35;
+    const a1 = a0 + Math.PI * 0.62;
+    const tip = [Math.cos(a1) * r, Math.sin(a1) * r];
+    // tangent pointing clockwise (increasing angle) at the arrow tip
+    const tx = -Math.sin(a1);
+    const ty = Math.cos(a1);
+    const nx = Math.cos(a1);
+    const ny = Math.sin(a1);
+    const h = size * 0.14;
+    const head = () => {
+      ctx.beginPath();
+      ctx.moveTo(tip[0] + tx * h * 0.9, tip[1] + ty * h * 0.9);
+      ctx.lineTo(tip[0] - tx * h * 0.3 + nx * h * 0.75, tip[1] - ty * h * 0.3 + ny * h * 0.75);
+      ctx.lineTo(tip[0] - tx * h * 0.3 - nx * h * 0.75, tip[1] - ty * h * 0.3 - ny * h * 0.75);
+      ctx.closePath();
+    };
+    ctx.strokeStyle = '#5b36a8';
+    ctx.lineWidth = w + Math.max(2, size * 0.04);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, a0, a1);
+    ctx.stroke();
+    head();
+    ctx.lineWidth = Math.max(2, size * 0.04);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, a0, a1);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    head();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawLilyPad(ctx, x, y, r, rot, opts = {}) {
   ctx.save();
   ctx.translate(x, y);
