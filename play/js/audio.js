@@ -171,6 +171,15 @@ class Sound {
         this._tone(1318, { dur: 0.12, gain: 0.12 });
         this._tone(1760, { dur: 0.2, gain: 0.12, when: 0.07 });
         break;
+      case 'tick':
+        this._tone(arg ? 1480 : 1175, { dur: 0.06, gain: 0.12 });
+        break;
+      case 'penalty':
+        this._tone(220, { type: 'triangle', dur: 0.18, gain: 0.3, slide: 0.7 });
+        break;
+      case 'timeup':
+        [6, 4, 2].forEach((n, k) => this._tone(PENTA[n], { type: 'triangle', dur: 0.22, gain: 0.22, when: k * 0.1 }));
+        break;
       case 'booster':
         [3, 5, 7].forEach((n, k) => this._tone(PENTA[n], { dur: 0.25, gain: 0.16, when: k * 0.05 }));
         break;

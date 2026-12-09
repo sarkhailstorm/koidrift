@@ -19,7 +19,10 @@
       <button id="btn-menu" class="icon-btn" data-icon="menu" aria-label="Menu"></button>
       <div class="hud-center">
         <div class="hud-level"><span id="hud-level">Level 1</span><span id="hud-tier" class="tier" hidden></span></div>
-        <div class="progress" aria-hidden="true"><div id="hud-progress"></div></div>
+        <div class="hud-row">
+          <div class="progress" aria-hidden="true"><div id="hud-progress"></div></div>
+          <div id="hud-timer" class="timer" role="timer" aria-label="Time left" data-icon="clock" hidden><b>0:00</b></div>
+        </div>
       </div>
       <button class="coin-pill" data-action="shop" aria-label="Coins. Open shop"><span class="coin"></span><b>0</b></button>
     </header>

@@ -1,6 +1,6 @@
 // Build-time configuration. Edit before each release (see docs/LAUNCH_PLAYBOOK.md).
 export const CONFIG = {
-  version: '1.0.1',
+  version: '1.1.0',
 
   // 'auto' detects: Capacitor app -> 'native'; CrazyGames/Poki SDK present -> that portal;
   // localhost or ?dev -> 'dev' (simulated ads and purchases); otherwise 'web' (no ads).

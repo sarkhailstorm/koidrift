@@ -176,6 +176,22 @@ export class Game {
     return { ok: true, events: [{ type: 'slots', n }] };
   }
 
+  /** The level clock ran out (the clock itself lives in the UI layer). */
+  timeUp() {
+    if (this.status !== 'playing') return { ok: false, events: [] };
+    this.status = 'failed';
+    this.failReason = 'time';
+    return { ok: true, events: [{ type: 'fail', reason: 'time' }] };
+  }
+
+  /** Continue after the clock ran out. */
+  revive() {
+    if (this.status !== 'failed' || this.failReason !== 'time') return false;
+    this.status = 'playing';
+    this.failReason = null;
+    return true;
+  }
+
   canUndo() {
     return this.history.length > 0;
   }

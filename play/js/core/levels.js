@@ -2,7 +2,7 @@
 // calibration. See docs/GAME_DESIGN.md §3 for the approach.
 
 import { Rng, hashInt } from './rng.js';
-import { Game, DR, DC, BOWL_SIZE } from './game.js';
+import { Game, DR, DC, BOWL_SIZE, EMPTY } from './game.js';
 
 export const COLOR_COUNT = 8;
 export const INTRO = { 8: 'stones', 14: 'ice', 22: 'mystery' };
@@ -44,14 +44,15 @@ export function levelParams(n) {
   const maxIce = 3 + Math.floor(t * 4);
   const mystery = n >= 22 ? (n === 22 ? 3 : 2 + Math.floor(t * 5) + wave) : 0;
 
-  // Target win rates for the bot. The bot sees every free koi instantly, so people find the
-  // same level harder than these numbers suggest.
+  // Target win rates for the careful bot (carefulPlay), which plans like an attentive player but
+  // has no clock. Real players also race the timer, so they win less often than this.
   let band;
-  if (base.intro) band = [0.65, 1];
-  else if (sup) band = [0.12, 0.45];
-  else if (hard) band = [0.3, 0.65];
-  else if (n < 20) band = [0.6, 1];
-  else band = [0.45, 0.95];
+  if (base.intro) band = [0.7, 1];
+  else if (n < 10) band = [0.8, 1];
+  else if (sup) band = [0.1, 0.4];
+  else if (hard) band = [0.25, 0.6];
+  else if (n < 20) band = [0.6, 0.95];
+  else band = [0.5, 0.9];
 
   return {
     ...base, tier, t, rows, cols, stones, fish, colors, activeCount: 2, holdSize,
@@ -306,6 +307,50 @@ function queueDistance(g, color) {
   return 99;
 }
 
+/** How much removing koi `f` helps: free koi it opens up, matching ones counting triple. */
+function unblockScore(g, f) {
+  const saved = g.cells[f.cell];
+  g.cells[f.cell] = EMPTY;
+  let s = 0;
+  for (const o of g.fish) {
+    if (o === f || o.loc !== 'pond' || o.ice > 0) continue;
+    if (!g.blocker(o)) s += g.bowlSlotFor(o.color) >= 0 ? 3 : 1;
+  }
+  g.cells[f.cell] = saved;
+  return s;
+}
+
+/**
+ * Plays like an attentive player: always takes a matching koi, and when none matches it parks
+ * the koi needed soonest, preferring one that opens up the pond. Used to calibrate difficulty.
+ */
+export function carefulPlay(level, rng) {
+  const g = new Game(level, { recordHistory: false });
+  let guard = 0;
+  while (g.status === 'playing' && guard++ < 400) {
+    const free = g.freeFish();
+    if (!free.length) break;
+    const match = free.filter((f) => g.bowlSlotFor(f.color) >= 0);
+    let pick;
+    if (match.length) pick = rng.pick(match);
+    else {
+      let best = -Infinity;
+      const bests = [];
+      for (const f of free) {
+        const sc = -queueDistance(g, f.color) * 10 + unblockScore(g, f);
+        if (sc > best) {
+          best = sc;
+          bests.length = 0;
+        }
+        if (sc === best) bests.push(f);
+      }
+      pick = rng.pick(bests);
+    }
+    g.tap(pick.id);
+  }
+  return g.status === 'won';
+}
+
 /** Plays like a sensible casual player: takes matching koi, otherwise the koi needed soonest. */
 export function botPlay(level, rng, skill = 0.75) {
   const g = new Game(level, { recordHistory: false });
@@ -334,10 +379,12 @@ export function botPlay(level, rng, skill = 0.75) {
   return g.status === 'won';
 }
 
-export function estimateWinRate(level, runs, seed) {
+/** Share of `runs` games won. `who` is 'careful' (calibration) or 'casual'. */
+export function estimateWinRate(level, runs, seed, who = 'careful') {
   const rng = new Rng(seed);
+  const play = who === 'casual' ? botPlay : carefulPlay;
   let wins = 0;
-  for (let i = 0; i < runs; i++) if (botPlay(level, rng)) wins++;
+  for (let i = 0; i < runs; i++) if (play(level, rng)) wins++;
   return wins / runs;
 }
 
@@ -349,13 +396,15 @@ const cache = new Map();
 function tweak(p0, adj) {
   if (!adj) return p0;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // Harder: more planned waiting (slack) and, at the top end, one waiting spot fewer.
+  const holdSize = Math.max(3, p0.holdSize + (adj <= -3 ? 1 : adj >= 4 ? -1 : 0));
   return {
     ...p0,
     block: clamp(p0.block + 0.15 * adj, 0, 0.95),
     deviation: clamp(p0.deviation + 0.06 * adj, 0, 0.6),
     colors: clamp(p0.colors + (adj >= 2 ? 1 : adj <= -2 ? -1 : 0), 2, COLOR_COUNT),
-    holdSize: p0.holdSize + (adj <= -3 ? 1 : 0),
-    slack: clamp(p0.slack + (adj <= -3 ? 1 : 0), 0, p0.holdSize),
+    holdSize,
+    slack: clamp(p0.slack + (adj <= -3 ? 1 : adj >= 2 ? 1 : 0), 0, holdSize),
   };
 }
 
@@ -364,7 +413,9 @@ export function generateLevel(n) {
   const p0 = levelParams(n);
   let best = null;
   let bestDist = Infinity;
-  for (let shrink = 0; shrink < 6 && (!best || bestDist > 0.05); shrink++) {
+  for (let shrink = 0; shrink < 6; shrink++) {
+    // A smaller pond only helps when nothing was built yet or the best level is still too hard.
+    if (best && (bestDist <= 0.05 || best.botWinRate >= p0.band[0])) break;
     let adj = 0;
     for (let attempt = 0; attempt < 20; attempt++) {
       const p = { ...tweak(p0, adj), fish: Math.max(3, p0.fish - shrink * 3) };
@@ -373,9 +424,10 @@ export function generateLevel(n) {
       if (!lvl) continue;
       if (!p.band) {
         best = lvl;
+        bestDist = 0;
         break;
       }
-      lvl.botWinRate = estimateWinRate(lvl, 60, hashInt(n * 31 + attempt));
+      lvl.botWinRate = estimateWinRate(lvl, 40, hashInt(n * 31 + attempt));
       const [lo, hi] = p.band;
       const d = lvl.botWinRate < lo ? lo - lvl.botWinRate : lvl.botWinRate > hi ? lvl.botWinRate - hi : 0;
       if (d < bestDist) {
@@ -396,6 +448,35 @@ export const __buildCandidate = buildCandidate;
 export function __freeAtStart(level) {
   const g = new Game(level, { recordHistory: false });
   return g.freeFish().length;
+}
+
+// ---------- timer ----------
+
+export const TIMER_FROM = 5;
+
+/**
+ * Seconds to clear the level, or 0 for untimed levels (the tutorial and the booster intro).
+ * Starts at 3 s per koi and tightens to 1.9 s per koi by level 60. Hard levels get a little less
+ * time per koi; ice, mystery koi and feature intro levels get a little more.
+ */
+export function timeLimit(level) {
+  const n = level.n;
+  if (n < TIMER_FROM) return 0;
+  const t = Math.min(1, (n - TIMER_FROM) / 55);
+  let perKoi = 3 - 1.1 * t;
+  if (level.tier === 'hard') perKoi *= 0.95;
+  else if (level.tier === 'superhard') perKoi *= 0.9;
+  if (level.intro) perKoi *= 1.15;
+  const extras = level.fish.filter((f) => f.ice > 0 || f.mystery).length;
+  const s = 6 + level.fish.length * perKoi + extras * 1.5;
+  return Math.ceil(s / 5) * 5;
+}
+
+/** Stars for a win: 3 with at least half the time left, 2 with a quarter, otherwise 1. */
+export function starsFor(secondsLeft, limit) {
+  if (!limit) return 0;
+  const f = secondsLeft / limit;
+  return f >= 0.5 ? 3 : f >= 0.25 ? 2 : 1;
 }
 
 export function coinsForLevel(n) {

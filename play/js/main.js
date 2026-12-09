@@ -1,4 +1,4 @@
-import { generateLevel, coinsForLevel, levelTier, INTRO } from './core/levels.js';
+import { generateLevel, coinsForLevel, levelTier, INTRO, timeLimit, starsFor } from './core/levels.js';
 import { Game } from './core/game.js';
 import { Renderer } from './render/renderer.js';
 import { drawKoi, drawStone, drawIce } from './render/art.js';
@@ -20,10 +20,21 @@ const BOOSTER_HELP = {
   slot: 'Add one more waiting spot for this level.',
 };
 
+const PENALTY_MS = 2000; // tapping a blocked or frozen koi
+const CONTINUE_MS = 20000; // "+20 seconds" after time runs out
+const START_GRACE_MS = 1000; // the clock waits while the pond fills in
+
 const canvas = document.getElementById('stage');
 const renderer = new Renderer(canvas);
 
 const S = {
+  // level clock (0 limit = untimed level)
+  limit: 0,
+  timeLeft: 0,
+  grace: 0,
+  timeAdded: false,
+  shownSec: -1,
+  adShowing: false,
   screen: 'loading',
   n: 1,
   level: null,
@@ -61,9 +72,16 @@ async function boot() {
     track('iap_purchase', { sku });
   });
   onAd(
-    () => sound.suspend(),
-    () => sound.resume(),
+    () => {
+      S.adShowing = true;
+      sound.suspend();
+    },
+    () => {
+      S.adShowing = false;
+      sound.resume();
+    },
   );
+  requestAnimationFrame(clockFrame);
 
   const name = await initPlatform();
   track('session_start', { platform: name, level: save.level });
@@ -182,11 +200,19 @@ function startLevel(n) {
   S.adContinues = 0;
   S.boostersUsed = 0;
   S.startedAt = Date.now();
+  S.limit = timeLimit(S.level);
+  S.timeLeft = S.limit * 1000;
+  S.grace = START_GRACE_MS;
+  S.timeAdded = false;
+  S.shownSec = -1;
   S.screen = 'play';
   renderer.scoopMode = false;
   ui.hide('#home');
   ui.show('#hud');
   ui.show('#boosters');
+  ui.$('#hud-timer').hidden = !S.limit;
+  ui.$('.hud-row').classList.toggle('timed', !!S.limit);
+  renderClock();
   ui.$('#boosters').classList.toggle('locked', n <= 3);
   if (n === 4 && !save.seenTips.boosters) {
     save.seenTips.boosters = true;
@@ -204,11 +230,95 @@ function startLevel(n) {
   renderer.setGame(S.game);
   refreshHUD();
   platform.gameplayStart();
-  track('level_start', { level: n, tier });
+  track('level_start', { level: n, tier, time_limit: S.limit });
   if (tier !== 'normal') ui.toast(tier === 'superhard' ? `Super hard level! +${coinsForLevel(n)} coins` : `Hard level! +${coinsForLevel(n)} coins`, 2200);
   startTutorial(n);
+  const tips = [];
+  if (S.limit && !save.seenTips.timer) tips.push('timer');
   const intro = INTRO[n];
-  if (intro && !save.seenTips[intro]) setTimeout(() => showIntroTip(intro), 650);
+  if (intro && !save.seenTips[intro]) tips.push(intro);
+  if (tips.length) setTimeout(() => S.n === n && S.screen === 'play' && showTips(tips), 650);
+}
+
+// ---------- level clock ----------
+
+let lastFrame = 0;
+
+function clockRunning() {
+  const g = S.game;
+  return S.screen === 'play' && S.limit > 0 && g && g.status === 'playing' && !S.busy && !S.adShowing && !document.hidden && !ui.anyModalOpen();
+}
+
+function clockFrame(now) {
+  requestAnimationFrame(clockFrame);
+  const dt = lastFrame ? Math.min(250, now - lastFrame) : 0;
+  lastFrame = now;
+  if (!clockRunning()) return;
+  if (S.grace > 0) {
+    S.grace -= dt;
+    return;
+  }
+  S.timeLeft -= dt;
+  if (S.timeLeft <= 0) {
+    S.timeLeft = 0;
+    renderClock();
+    onTimeUp();
+    return;
+  }
+  renderClock();
+}
+
+function fmtTime(ms) {
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function renderClock() {
+  if (!S.limit) return;
+  const sec = Math.ceil(S.timeLeft / 1000);
+  if (sec === S.shownSec) return;
+  const ticking = S.shownSec > sec && clockRunning();
+  S.shownSec = sec;
+  const el = ui.$('#hud-timer');
+  el.querySelector('b').textContent = fmtTime(S.timeLeft);
+  el.classList.toggle('low', sec <= 10);
+  if (ticking && sec <= 5 && sec > 0) sound.play('tick', sec <= 3);
+}
+
+/** Floating "−2s" / "+20s" under the clock. */
+function timePop(text, plus) {
+  const el = ui.$('#hud-timer');
+  const p = document.createElement('span');
+  p.className = 'time-pop' + (plus ? ' plus' : '');
+  p.textContent = text;
+  el.appendChild(p);
+  setTimeout(() => p.remove(), 1000);
+  if (!plus) {
+    el.classList.remove('hit');
+    void el.offsetWidth;
+    el.classList.add('hit');
+  }
+}
+
+function timePenalty() {
+  if (!S.limit || S.game.status !== 'playing') return;
+  S.timeLeft = Math.max(0, S.timeLeft - PENALTY_MS);
+  S.grace = 0;
+  timePop(`−${PENALTY_MS / 1000}s`);
+  sound.play('penalty');
+  renderClock();
+}
+
+function onTimeUp() {
+  const g = S.game;
+  if (!g || g.status !== 'playing') return;
+  if (S.scoop) exitScoop();
+  g.timeUp();
+  S.busy = true;
+  ui.hideHand();
+  sound.play('timeup');
+  haptic('heavy');
+  setTimeout(onFail, 500);
 }
 
 function refreshHUD() {
@@ -244,6 +354,7 @@ function onBoardTap(x, y) {
   const res = g.tap(id);
   renderer.handle(res.events);
   feedback(res);
+  if (res.reason === 'blocked' || res.reason === 'frozen') timePenalty();
   afterMove();
 }
 
@@ -300,9 +411,14 @@ function afterMove() {
 function onWin() {
   if (S.screen !== 'play') return;
   const n = S.n;
-  const coins = coinsForLevel(n);
+  const base = coinsForLevel(n);
+  // Stars reward speed: a level finished on bonus time ("+20 seconds") earns one star.
+  const stars = !S.limit ? 0 : S.timeAdded ? 1 : starsFor(S.timeLeft / 1000, S.limit);
+  const bonus = stars > 1 ? Math.round(base * 0.25 * (stars - 1)) : 0;
+  const coins = base + bonus;
   save.level = Math.max(save.level, n + 1);
   save.stats.wins++;
+  if (stars) save.stats.stars = (save.stats.stars || 0) + stars;
   addCoins(coins);
   S.sessionWins++;
   S.winsSinceAd++;
@@ -310,17 +426,24 @@ function onWin() {
   haptic('medium');
   platform.gameplayStop();
   platform.happyTime();
-  track('level_complete', { level: n, moves: S.game.moves, boosters: S.boostersUsed, seconds: Math.round((Date.now() - S.startedAt) / 1000) });
+  track('level_complete', {
+    level: n, moves: S.game.moves, boosters: S.boostersUsed, seconds: Math.round((Date.now() - S.startedAt) / 1000),
+    stars, time_left: Math.round(S.timeLeft / 1000),
+  });
 
   const tier = levelTier(n);
-  const title = tier === 'superhard' ? 'Super hard, conquered!' : tier === 'hard' ? 'Hard level cleared!' : ['Pond cleared!', 'Lovely!', 'Serene!', 'Beautiful!'][n % 4];
+  const title = tier === 'superhard' ? 'Super hard, conquered!' : tier === 'hard' ? 'Hard level cleared!' : stars === 3 ? 'Lightning fast!' : ['Pond cleared!', 'Lovely!', 'Serene!', 'Beautiful!'][n % 4];
   const canDouble = platform.rewardedAvailable();
   let claimed = false;
+  const starRow = stars
+    ? `<div class="stars" aria-label="${stars} of 3 stars">${[1, 2, 3].map((i) => `<span class="star ${i <= stars ? 'on' : ''}" style="animation-delay:${0.15 + i * 0.18}s">${ui.ICONS.star}</span>`).join('')}</div>
+       <div class="time-left">${S.timeAdded ? 'Cleared on bonus time' : `Cleared with ${fmtTime(S.timeLeft)} left`}</div>`
+    : '<p>Every koi is home.</p>';
   ui.modal({
     title,
     className: 'win',
     dismissible: false,
-    html: `<p>Every koi is home.</p><div class="reward-coins"><span class="coin"></span><span id="win-coins">+${coins}</span></div>`,
+    html: `${starRow}<div class="reward-coins"><span class="coin"></span><span id="win-coins">+${coins}</span></div>${bonus ? `<div class="bonus">includes +${bonus} speed bonus</div>` : stars && stars < 3 ? `<div class="time-left">Finish faster for more stars and bonus coins</div>` : ''}`,
     buttons: [
       ...(canDouble
         ? [{
@@ -399,6 +522,7 @@ function onFail() {
   persist();
   track('level_fail', { level: S.n, reason: g.failReason, moves: g.moves });
   const canAd = platform.rewardedAvailable() && S.adContinues < 2;
+  if (g.failReason === 'time') return timeUpModal(canAd);
   const title = g.failReason === 'full' ? 'Out of space!' : 'No moves left!';
   const text = g.failReason === 'full' ? 'Every waiting spot is taken.' : 'The waiting spots are full and no free koi matches a bowl.';
   ui.modal({
@@ -455,6 +579,61 @@ function onFail() {
       { label: 'Try again', cls: 'ghost', icon: 'restart', onClick: (close) => { close(); track('level_restart', { level: S.n }); startLevel(S.n); } },
     ],
   });
+}
+
+function timeUpModal(canAd) {
+  const g = S.game;
+  const left = g.pondCount();
+  const secs = CONTINUE_MS / 1000;
+  ui.modal({
+    title: "Time's up!",
+    dismissible: false,
+    html: `<p>${left === 1 ? 'Just 1 koi' : `${left} koi`} still in the pond.</p><p>Keep going with ${secs} more seconds?</p>`,
+    buttons: [
+      ...(canAd
+        ? [{
+            label: `+${secs} seconds`,
+            cls: 'reward',
+            icon: 'ad',
+            onClick: async (close, btn) => {
+              btn.disabled = true;
+              track('ad_requested', { format: 'rewarded', placement: 'continue_time' });
+              const ok = await platform.showRewarded('continue_time');
+              if (ok) {
+                close();
+                S.adContinues++;
+                track('ad_shown', { format: 'rewarded', placement: 'continue_time' });
+                continueTime('ad');
+              } else btn.disabled = false;
+            },
+          }]
+        : []),
+      {
+        label: `+${secs} seconds for ${CONTINUE_COST} coins`,
+        cls: 'gold',
+        disabled: save.coins < CONTINUE_COST,
+        onClick: (close) => {
+          if (!spendCoins(CONTINUE_COST)) return;
+          close();
+          ui.setCoins(save.coins, true);
+          continueTime('coins');
+        },
+      },
+      { label: 'Try again', cls: 'ghost', icon: 'restart', onClick: (close) => { close(); track('level_restart', { level: S.n }); startLevel(S.n); } },
+    ],
+  });
+}
+
+function continueTime(kind) {
+  if (!S.game.revive()) return;
+  S.timeLeft += CONTINUE_MS;
+  S.timeAdded = true;
+  S.busy = false;
+  renderClock();
+  timePop(`+${CONTINUE_MS / 1000}s`, true);
+  sound.play('booster');
+  track('continue', { type: kind, level: S.n, reason: 'time' });
+  refreshHUD();
 }
 
 function continueLevel(kind) {
@@ -635,8 +814,12 @@ function tutorialStep() {
   }
 }
 
-function showIntroTip(kind) {
+/** Feature tips, one after another. The level clock waits while a tip is open. */
+function showTips(kinds) {
+  const [kind, ...rest] = kinds;
+  if (!kind) return;
   const tips = {
+    timer: ['Beat the clock', `Clear the pond before time runs out. Tapping a blocked or frozen koi costs ${PENALTY_MS / 1000} seconds, so look before you tap. Finish fast for 3 stars and bonus coins!`],
     stones: ['Stones', "Stones never move. Koi can't swim through them, so plan around them."],
     ice: ['Frozen koi', 'Ice melts a little each time another koi leaves the pond. The number shows how many more need to leave.'],
     mystery: ['Mystery koi', 'Their color stays hidden until nothing blocks their way.'],
@@ -644,12 +827,23 @@ function showIntroTip(kind) {
   const [title, text] = tips[kind];
   save.seenTips[kind] = true;
   persist();
-  const m = ui.modal({ title, html: `<div class="tip-illus"></div><p>${text}</p>`, buttons: [{ label: 'Got it', cls: 'primary' }] });
+  const m = ui.modal({
+    title,
+    html: `<div class="tip-illus"></div><p>${text}</p>`,
+    buttons: [{ label: 'Got it', cls: 'primary' }],
+    onClose: () => rest.length && setTimeout(() => S.screen === 'play' && showTips(rest), 250),
+  });
   m.el.querySelector('.tip-illus').replaceWith(illustration(kind));
 }
 
-/** Small canvas picture for feature tips, drawn with the same art as the game. */
+/** Small picture for feature tips, drawn with the same art as the game. */
 function illustration(kind) {
+  if (kind === 'timer') {
+    const d = document.createElement('div');
+    d.className = 'tip-clock';
+    d.innerHTML = `${ui.ICONS.clock}<span>${fmtTime(S.limit * 1000)}</span>`;
+    return d;
+  }
   const c = document.createElement('canvas');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   c.width = 220 * dpr;
