@@ -8,7 +8,7 @@ export const CONFIG = {
   platform: 'web',
 
   // Public privacy policy (site/privacy.html, published with `npm run site`).
-  privacyPolicyUrl: 'https://koidrift.fernpal.com/privacy.html',
+  privacyPolicyUrl: 'https://koirush.fernpal.com/privacy.html',
   supportEmail: 'hello@fernpal.com',
 
   admob: {
