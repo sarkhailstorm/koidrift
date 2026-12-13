@@ -112,7 +112,7 @@
     .store b { font-size: 19px; font-weight: 900; letter-spacing: -.01em; }
     .store.soon { cursor: default; }
     .store.soon small { color: var(--gold); opacity: 1; }
-    .store.light { background: #0d2f33; border-color: #0d2f33; }
+    .stores { display: flex; flex-wrap: wrap; gap: 12px; }
 
     /* ---------- navigation ---------- */
     .nav {
@@ -398,7 +398,11 @@
       .hero h1 { font-size: clamp(42px, 12.5vw, 60px); }
       .btn { min-height: 54px; padding: 0 24px; font-size: 17px; }
       .cta-row { flex-direction: column; align-items: stretch; max-width: 340px; margin-inline: auto; }
-      .store { justify-content: center; }
+      .stores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .store { justify-content: center; gap: 8px; padding: 0 10px; }
+      .store svg { width: 22px; height: 22px; }
+      .store b { font-size: 16px; }
+      .store small { font-size: 10px; }
       .stats { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; gap: 18px 48px; }
       .stats b { font-size: 26px; }
       .chip { font-size: 13px; padding: 8px 12px; }
@@ -437,6 +441,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.6v12.8c0 .9 1 1.4 1.7.9l9.4-6.4a1.1 1.1 0 0 0 0-1.8L9.7 4.7C9 4.2 8 4.7 8 5.6Z"/></symbol>
   <symbol id="i-store" viewBox="0 0 24 24"><path fill="currentColor" d="M4.2 2.6c-.2.2-.3.6-.3 1v16.8c0 .4.1.8.3 1l9.5-9.4-9.5-9.4Zm10.7 8.2 2.7-2.7-11-6.3c-.3-.2-.7-.2-1-.1l9.3 9.1Zm0 2.4-9.3 9.1c.3.1.7.1 1-.1l11-6.3-2.7-2.7Zm3.9-4.5-3 3 3 2.9 3.2-1.8c.9-.5.9-1.8 0-2.3l-3.2-1.8Z"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 2.8Z"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></symbol>
@@ -471,9 +476,13 @@
         <p class="lead">Tap a koi and it swims straight ahead. Guide every one into the bowl of its color before the lily pads fill up. Calm to look at, and quick to get your heart racing.</p>
         <div class="cta-row">
           <a class="btn shine" href="play/"><svg><use href="#i-play"/></svg>Play free in your browser</a>
-          <!-- When the app is live on Google Play, swap this span for:
-               <a class="store" href="https://play.google.com/store/apps/details?id=com.koidrift.game"> ... <small>Get it on</small><b>Google Play</b> -->
-          <span class="store soon" role="note"><svg><use href="#i-store"/></svg><span><small>Coming soon</small><b>Google Play</b></span></span>
+          <!-- When the app is live in a store, swap its span for a link, e.g.
+               <a class="store" href="https://play.google.com/store/apps/details?id=com.koidrift.game"> ... <small>Get it on</small><b>Google Play</b></a>
+               (and the same in the last section of the page) -->
+          <div class="stores">
+            <span class="store soon" role="note"><svg><use href="#i-store"/></svg><span><small>Coming soon</small><b>Google Play</b></span></span>
+            <span class="store soon" role="note"><svg><use href="#i-apple"/></svg><span><small>Coming soon</small><b>App Store</b></span></span>
+          </div>
         </div>
         <ul class="stats" aria-label="Koi Rush in numbers">
           <li><b>200</b><span>Levels</span></li>
@@ -719,7 +728,10 @@
       <p>Free to play. No account. Just you, the koi and the clock.</p>
       <div class="cta-row">
         <a class="btn shine" href="play/"><svg><use href="#i-play"/></svg>Play free in your browser</a>
-        <span class="store soon" role="note"><svg><use href="#i-store"/></svg><span><small>Coming soon</small><b>Google Play</b></span></span>
+        <div class="stores">
+          <span class="store soon" role="note"><svg><use href="#i-store"/></svg><span><small>Coming soon</small><b>Google Play</b></span></span>
+          <span class="store soon" role="note"><svg><use href="#i-apple"/></svg><span><small>Coming soon</small><b>App Store</b></span></span>
+        </div>
       </div>
     </div>
   </section>
