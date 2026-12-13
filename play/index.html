@@ -10,6 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -22,7 +23,7 @@
         <div class="hud-level"><span id="hud-level">Level 1</span><span id="hud-tier" class="tier" hidden></span></div>
         <div class="hud-row">
           <div class="progress" aria-hidden="true"><div id="hud-progress"></div></div>
-          <div id="hud-timer" class="timer" role="timer" aria-label="Time left" data-icon="clock" hidden><b>0:00</b><span id="hud-combo" class="combo" aria-label="Combo" hidden></span></div>
+          <div id="hud-timer" class="timer" role="timer" aria-label="Time left" data-icon="clock" hidden><b>0:00</b><span id="hud-combo" class="combo" aria-label="Combo" hidden>×0<i></i></span></div>
         </div>
       </div>
       <button class="coin-pill" data-action="shop" aria-label="Coins. Open shop"><span class="coin"></span><b>0</b></button>
@@ -32,14 +33,21 @@
       <button class="booster" data-b="undo" data-icon="undo"><span class="b-label">Undo</span><span class="badge"></span></button>
       <button class="booster" data-b="scoop" data-icon="scoop"><span class="b-label">Scoop</span><span class="badge"></span></button>
       <button class="booster" data-b="slot" data-icon="slot"><span class="b-label">+1 Spot</span><span class="badge"></span></button>
+      <button class="booster hint-btn" data-b="hint" data-icon="bulb"><span class="b-label">Hint</span><span class="badge"></span></button>
     </footer>
 
     <section id="home" class="home" hidden>
       <div class="home-top">
         <button id="home-settings" class="icon-btn" data-icon="gear" aria-label="Settings"></button>
-        <button class="coin-pill" data-action="shop" aria-label="Coins. Open shop"><span class="coin"></span><b>0</b></button>
+        <div class="home-pills">
+          <span class="star-pill" aria-label="Stars earned"><span class="star-ico"></span><b id="star-total">0</b></span>
+          <button class="coin-pill" data-action="shop" aria-label="Coins. Open shop"><span class="coin"></span><b>0</b></button>
+        </div>
       </div>
       <div class="logo">
+        <!-- its own element for the float: two animations of one element's movement (the logo's
+             rise in, then this) can't be left to the graphics chip, and it would be redrawn every frame -->
+        <div class="logo-float">
         <svg class="logo-koi" viewBox="0 0 120 60" aria-hidden="true">
           <path d="M14 30 L0 14 Q6 30 0 46 Z" fill="#ff8f80" stroke="#a8262b" stroke-width="2" stroke-linejoin="round" />
           <path d="M108 30 C106 18 80 12 60 13 C42 14 26 22 16 30 C26 38 42 46 60 47 C80 48 106 42 108 30 Z" fill="#ef4b4b" stroke="#a8262b" stroke-width="2.5" />
@@ -49,15 +57,71 @@
           <circle cx="96" cy="36" r="2.6" fill="#1b1d22" />
         </svg>
         <h1>Koi <span>Rush</span></h1>
+        </div>
       </div>
       <p class="tagline">Untangle the pond. Beat the clock.</p>
-      <button id="btn-play" class="btn primary huge" data-icon="play"><span id="play-label">Play</span></button>
-      <div class="home-tiles">
-        <button id="btn-daily" class="tile" data-icon="gift"><span>Daily gift</span><i class="dot" hidden></i></button>
-        <button class="tile" data-action="shop" data-icon="shop"><span>Shop</span></button>
-        <button id="btn-themes" class="tile" data-icon="pond"><span>Ponds</span></button>
+      <div class="hero">
+        <button id="pond-card" class="pond-card" aria-label="Open the level map">
+          <span class="pc-icon" id="pc-icon"></span>
+          <span class="pc-text"><b id="pc-name">Pond 1</b><span class="pc-bar"><i id="pc-fill"></i></span><small id="pc-sub"></small></span>
+          <span class="pc-go" data-icon="map"></span>
+        </button>
+        <div class="play-wrap"><button id="btn-play" class="btn primary huge shine" data-icon="play"><span id="play-label">Play</span></button></div>
+      </div>
+      <div class="feature-row">
+        <button id="card-sanct" class="feat-card fc-sanct" aria-label="Open your Koi Sanctuary">
+          <span class="fc-art" id="fc-sanct-art"></span>
+          <span class="fc-text"><b>Sanctuary</b><small id="fc-sanct-sub">After level 5</small></span>
+          <i class="dot" hidden></i>
+        </button>
+        <button id="card-daily" class="feat-card fc-daily" aria-label="Open the Daily Pond">
+          <span class="fc-art fc-cal"><small id="fc-daily-wd">DAY</small><b id="fc-daily-n">1</b></span>
+          <span class="fc-text"><b>Daily Pond</b><small id="fc-daily-sub">After level 15</small></span>
+          <i class="dot" hidden></i>
+        </button>
+      </div>
+      <nav class="home-tiles" aria-label="More">
+        <button id="btn-map" class="tile" data-icon="map"><span>Map</span></button>
+        <button id="btn-daily" class="tile" data-icon="gift"><span>Gift</span><i class="dot" hidden></i></button>
+        <button class="tile shop-tile" data-action="shop" data-icon="shop" aria-label="Open the shop"><span>Shop</span><i class="dot new" id="shop-dot" hidden></i></button>
+        <button id="btn-themes" class="tile" data-icon="brush"><span>Style</span></button>
+      </nav>
+    </section>
+
+    <section id="map" class="map" hidden>
+      <header class="map-top">
+        <button id="map-back" class="icon-btn" data-icon="back" aria-label="Back"></button>
+        <h2>Level map</h2>
+        <span class="star-pill"><span class="star-ico"></span><b id="map-stars">0</b></span>
+        <button class="coin-pill" data-action="shop" aria-label="Coins. Open shop"><span class="coin"></span><b>0</b></button>
+      </header>
+      <div id="map-scroll" class="map-scroll"></div>
+    </section>
+
+    <section id="sanctuary" class="sanct" hidden>
+      <canvas id="pond-canvas" aria-label="Your koi pond. Tap a koi to see it, tap the water to call your koi."></canvas>
+      <header class="sanct-top">
+        <button id="sanct-back" class="icon-btn" data-icon="back" aria-label="Back"></button>
+        <div class="sanct-title"><b>Koi Sanctuary</b><small id="sanct-sub"></small></div>
+        <button class="coin-pill" data-action="shop" aria-label="Coins. Open shop"><span class="coin"></span><b>0</b></button>
+      </header>
+      <div id="sanct-meter" class="sanct-meter" aria-live="polite"><span class="sm-egg">🥚</span><span class="sm-text"><b></b><span class="sm-bar"><i></i></span></span></div>
+      <footer class="sanct-dock">
+        <button class="dock-btn" data-sa="feed" data-icon="food"><span>Feed</span><i class="badge" id="food-n">3</i></button>
+        <button class="dock-btn" data-sa="breed" data-icon="heart"><span>Breed</span><i class="badge dot-badge" hidden></i></button>
+        <button class="dock-btn" data-sa="book" data-icon="book"><span>Book</span></button>
+        <button class="dock-btn" data-sa="decor" data-icon="lantern"><span>Decorate</span></button>
+      </footer>
+      <div id="sanct-decorbar" class="sanct-decorbar">
+        <span>Drag decorations to move them</span>
+        <button id="decor-more" class="btn small gold">Shop</button>
+        <button id="decor-done" class="btn small primary">Done</button>
       </div>
     </section>
+
+    <div id="level-banner" class="level-banner" aria-hidden="true" hidden><small id="lb-pond"></small><b id="lb-level">Level 1</b><span id="lb-tier" class="tier" hidden></span></div>
+    <div id="callout" class="callout" aria-hidden="true" hidden></div>
+    <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
 
     <div id="coach" class="coach" role="status" hidden></div>
     <div id="hand" class="hand" aria-hidden="true" hidden>
@@ -65,7 +129,20 @@
     </div>
     <div id="modal-root"></div>
     <div id="toast" class="toast" role="status" hidden></div>
-    <div id="loading" class="loading"><div class="spinner"></div></div>
+    <!-- the title, held still while the first heavy moments pass behind it (see liftLoading) -->
+    <div id="loading" class="loading" aria-hidden="true">
+      <div class="boot-logo">
+        <svg viewBox="0 0 120 60">
+          <path d="M14 30 L0 14 Q6 30 0 46 Z" fill="#ff8f80" stroke="#a8262b" stroke-width="2" stroke-linejoin="round" />
+          <path d="M108 30 C106 18 80 12 60 13 C42 14 26 22 16 30 C26 38 42 46 60 47 C80 48 106 42 108 30 Z" fill="#ef4b4b" stroke="#a8262b" stroke-width="2.5" />
+          <ellipse cx="62" cy="24" rx="12" ry="6" fill="#fff" opacity=".85" />
+          <ellipse cx="40" cy="34" rx="8" ry="5" fill="#fff" opacity=".85" />
+          <circle cx="96" cy="24" r="2.6" fill="#1b1d22" />
+          <circle cx="96" cy="36" r="2.6" fill="#1b1d22" />
+        </svg>
+        <b>Koi <span>Rush</span></b>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="js/main.js"></script>

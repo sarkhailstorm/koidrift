@@ -1,6 +1,6 @@
 // Build-time configuration. Edit before each release (see docs/LAUNCH_PLAYBOOK.md).
 export const CONFIG = {
-  version: '1.1.1',
+  version: '1.3.4',
 
   // 'auto' detects: Capacitor app -> 'native'; CrazyGames/Poki SDK present -> that portal;
   // localhost or ?dev -> 'dev' (simulated ads and purchases); otherwise 'web' (no ads).
@@ -10,6 +10,10 @@ export const CONFIG = {
   // Public privacy policy (site/privacy.html, published with `npm run site`).
   privacyPolicyUrl: 'https://koirush.fernpal.com/privacy.html',
   supportEmail: 'hello@fernpal.com',
+
+  // Web portals (CrazyGames, Poki): false hides every video button and skips between-level ads.
+  // The CrazyGames Basic Launch build sets this to false, because ads are disabled in that stage.
+  portalAds: true,
 
   admob: {
     // true = Google's public test ads (closed test). Set to false only in the production build.
@@ -31,7 +35,8 @@ export const CONFIG = {
   // Product IDs must match those created in Play Console / App Store Connect.
   products: [
     { sku: 'starter_pack', type: 'non-consumable', fallbackPrice: '$2.99', grant: { noAds: true, coins: 1000, boosters: 3 } },
-    { sku: 'remove_ads', type: 'non-consumable', fallbackPrice: '$3.99', grant: { noAds: true } },
+    { sku: 'remove_ads', type: 'non-consumable', fallbackPrice: '$4.99', grant: { noAds: true, koi: 'kin' } },
+    { sku: 'royal_pond', type: 'non-consumable', fallbackPrice: '$2.99', grant: { coins: 1500, theme: 'royal', skin: 'royal' } },
     { sku: 'coins_small', type: 'consumable', fallbackPrice: '$1.99', grant: { coins: 500 } },
     { sku: 'coins_medium', type: 'consumable', fallbackPrice: '$4.99', grant: { coins: 1500 }, tag: 'Popular' },
     { sku: 'coins_large', type: 'consumable', fallbackPrice: '$9.99', grant: { coins: 4000 }, tag: 'Best value' },

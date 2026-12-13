@@ -2,37 +2,741 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Koi Rush – a koi puzzle game by Fernpal</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Koi Rush – Untangle the pond. Beat the clock.</title>
   <link rel="canonical" href="https://koirush.fernpal.com/" />
-  <meta name="description" content="Koi Rush is a koi puzzle game: untangle the pond, guide every koi home and beat the clock. Free on Android and the web." />
+  <meta name="description" content="Koi Rush is a free koi puzzle game. Tap a koi to swim it out of the pond, sort every one into the bowl of its color and beat the clock. 200 levels, 10 ponds, a Koi Sanctuary and a new Daily Pond every day." />
+  <meta name="theme-color" content="#06404a" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="preload" href="play/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="media/home.webp" as="image" type="image/webp" fetchpriority="high" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Koi Rush" />
+  <meta property="og:title" content="Koi Rush – Untangle the pond. Beat the clock." />
+  <meta property="og:description" content="A free koi puzzle game: tap a koi, fill the bowls, beat the clock. 200 levels across 10 ponds." />
+  <meta property="og:image" content="https://koirush.fernpal.com/media/og.png" />
+  <meta property="og:image:width" content="1024" />
+  <meta property="og:image:height" content="500" />
+  <meta property="og:url" content="https://koirush.fernpal.com/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"VideoGame","name":"Koi Rush","url":"https://koirush.fernpal.com/",
+   "description":"A koi puzzle game: tap a koi to swim it out of the pond, sort every one into the bowl of its color and beat the clock.",
+   "genre":["Puzzle","Casual"],"gamePlatform":["Web browser","Android"],"applicationCategory":"Game",
+   "author":{"@type":"Organization","name":"Fernpal","email":"hello@fernpal.com"},
+   "offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://koirush.fernpal.com/media/og.png"}
+  </script>
   <style>
-    body { margin: 0; font: 18px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #fff; min-height: 100vh;
-      background: linear-gradient(180deg, #7fd8d2, #2a8f9c); display: flex; align-items: center; justify-content: center; text-align: center; }
-    main { max-width: 640px; padding: 40px 20px; }
-    img.icon { width: 120px; height: 120px; border-radius: 28px; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
-    h1 { font-size: 48px; margin: 16px 0 4px; text-shadow: 0 2px 0 #0b4d55; } h1 span { color: #ffd25e; }
-    p { margin: 8px 0 24px; }
-    .links { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
-    .links a { background: #fff; color: #17423d; text-decoration: none; font-weight: 800; padding: 12px 20px; border-radius: 999px; }
-    footer { margin-top: 36px; font-size: 14px; opacity: .9; } footer a { color: #fff; }
+    /* Nunito (SIL Open Font License 1.1): the game's own font, served with the web version */
+    @font-face {
+      font-family: 'Nunito';
+      font-style: normal;
+      font-weight: 600 1000;
+      font-display: swap;
+      src: url('play/fonts/nunito-latin.woff2') format('woff2');
+    }
+    :root {
+      --deep: #042a31;
+      --pond: #06404a;
+      --pond-2: #0b5d64;
+      --teal: #15a594;
+      --aqua: #7fe6d6;
+      --mint: #e4f7ef;
+      --cream: #fff8ec;
+      --paper: #fffdf8;
+      --ink: #0d3532;
+      --ink-2: #47706a;
+      --coral: #ff8a5c;
+      --coral-2: #f4683f;
+      --coral-edge: #c9472a;
+      --gold: #ffd15c;
+      --gold-2: #f6b93b;
+      --sakura: #ff9cc2;
+      --lily: #4fae66;
+      --radius: 28px;
+      --wrap: 1180px;
+      --font: 'Nunito', ui-rounded, 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --ease-out: cubic-bezier(.22, 1, .36, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; font: 600 17px/1.6 var(--font); color: var(--ink); background: var(--cream);
+      -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: hidden;
+    }
+    img, video, canvas, svg { display: block; max-width: 100%; }
+    a { color: inherit; }
+    h1, h2, h3 { margin: 0; font-weight: 900; line-height: 1.05; letter-spacing: -0.025em; text-wrap: balance; }
+    p { margin: 0; text-wrap: pretty; }
+    .wrap { width: min(var(--wrap), 100% - 40px); margin-inline: auto; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 10px; }
+    .skip { position: fixed; left: 12px; top: -60px; z-index: 100; background: var(--gold); color: var(--ink); padding: 10px 16px; border-radius: 12px; font-weight: 900; text-decoration: none; }
+    .skip:focus { top: 12px; }
+
+    /* ---------- buttons: the game's own chunky 3D buttons ---------- */
+    .btn {
+      --edge: var(--coral-edge);
+      position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      min-height: 58px; padding: 0 28px; border-radius: 999px; border: 0; cursor: pointer;
+      font: 900 18px/1 var(--font); letter-spacing: .01em; color: #fff; text-decoration: none; white-space: nowrap;
+      background: linear-gradient(180deg, #ffa57c 0%, var(--coral-2) 58%, #ec5733 100%);
+      box-shadow: 0 6px 0 var(--edge), 0 14px 26px -6px rgba(201, 71, 42, .55), inset 0 2px 0 rgba(255, 255, 255, .35);
+      text-shadow: 0 1px 0 rgba(0, 0, 0, .12);
+      transition: transform .18s var(--ease-out), box-shadow .18s var(--ease-out), filter .18s;
+    }
+    .btn:hover { transform: translateY(-2px); filter: brightness(1.05); box-shadow: 0 8px 0 var(--edge), 0 18px 30px -6px rgba(201, 71, 42, .6), inset 0 2px 0 rgba(255, 255, 255, .35); }
+    .btn:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--edge), 0 6px 14px -6px rgba(201, 71, 42, .6), inset 0 2px 0 rgba(255, 255, 255, .3); transition-duration: .06s; }
+    .btn svg { width: 20px; height: 20px; flex: none; }
+    .btn.small { min-height: 44px; padding: 0 20px; font-size: 15px; box-shadow: 0 4px 0 var(--edge), 0 10px 20px -6px rgba(201, 71, 42, .5), inset 0 2px 0 rgba(255, 255, 255, .35); }
+    .btn.small:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
+    /* a light sweep now and then; it moves with transform only, so phones do not repaint the button */
+    .btn.shine { overflow: hidden; isolation: isolate; }
+    .btn.shine::after {
+      content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 60%; pointer-events: none; z-index: -1;
+      background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, .5) 50%, transparent 80%);
+      transform: translateX(-110%); animation: shine 5s 2s ease-in-out infinite;
+    }
+    @keyframes shine { 0%, 70% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
+
+    /* a store button, in the style of the app store badges */
+    .store {
+      display: inline-flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 22px 0 18px; border-radius: 18px;
+      background: rgba(3, 24, 28, .55); color: #fff; text-decoration: none; border: 1.5px solid rgba(255, 255, 255, .28);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background .2s, border-color .2s, transform .2s var(--ease-out);
+    }
+    a.store:hover { background: rgba(3, 24, 28, .75); border-color: rgba(255, 255, 255, .5); transform: translateY(-2px); }
+    .store svg { width: 26px; height: 26px; flex: none; }
+    .store span { display: grid; line-height: 1.1; text-align: left; }
+    .store small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+    .store b { font-size: 19px; font-weight: 900; letter-spacing: -.01em; }
+    .store.soon { cursor: default; }
+    .store.soon small { color: var(--gold); opacity: 1; }
+    .store.light { background: #0d2f33; border-color: #0d2f33; }
+
+    /* ---------- navigation ---------- */
+    .nav {
+      position: fixed; inset: 0 0 auto; z-index: 50; padding-top: env(safe-area-inset-top);
+      transition: background .3s, box-shadow .3s, backdrop-filter .3s;
+    }
+    .nav.solid { background: rgba(4, 42, 49, .82); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 1px 0 rgba(255, 255, 255, .08), 0 10px 30px -12px rgba(0, 0, 0, .4); }
+    .nav .wrap { display: flex; align-items: center; gap: 24px; height: 72px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; font-weight: 1000; font-size: 22px; letter-spacing: -.02em; }
+    .brand img { width: 38px; height: 38px; border-radius: 11px; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }
+    .brand em { font-style: normal; color: var(--gold); }
+    .nav ul { display: flex; gap: 4px; margin: 0 0 0 auto; padding: 0; list-style: none; }
+    .nav ul a:not(.btn) { display: block; padding: 8px 14px; border-radius: 999px; color: rgba(255, 255, 255, .86); text-decoration: none; font-weight: 800; font-size: 15px; transition: background .2s, color .2s; }
+    .nav ul a:not(.btn):hover { background: rgba(255, 255, 255, .12); color: #fff; }
+    .nav .btn { margin-left: 8px; }
+    .nav .menu-play { display: none; }
+    .menu-btn { display: none; margin-left: auto; width: 46px; height: 46px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer; }
+    .menu-btn svg { width: 24px; height: 24px; margin: auto; }
+    @media (max-width: 900px) {
+      .nav ul, .nav .btn { display: none; }
+      .menu-btn { display: grid; }
+      .nav.open { background: var(--deep); backdrop-filter: none; -webkit-backdrop-filter: none; }
+      .nav.open ul { display: grid; position: absolute; top: calc(72px + env(safe-area-inset-top)); left: 0; right: 0; padding: 8px 20px 24px; background: var(--deep); gap: 2px; box-shadow: 0 30px 40px -20px rgba(0, 0, 0, .5); }
+      .nav.open ul a:not(.btn) { padding: 14px 16px; font-size: 18px; }
+      .nav.open .menu-play { display: block; margin-top: 12px; }
+      .nav.open .menu-play .btn { display: flex; margin: 0; }
+    }
+
+    /* ---------- hero: a living koi pond ---------- */
+    .hero {
+      position: relative; isolation: isolate; overflow: hidden; color: #fff;
+      min-height: min(100svh, 980px); padding: calc(120px + env(safe-area-inset-top)) 0 120px;
+      background:
+        radial-gradient(900px 640px at 78% 30%, rgba(41, 178, 168, .55), transparent 62%),
+        radial-gradient(700px 520px at 8% 85%, rgba(18, 128, 128, .55), transparent 60%),
+        radial-gradient(1200px 600px at 50% -10%, rgba(130, 230, 214, .25), transparent 60%),
+        linear-gradient(180deg, #053640 0%, #075560 55%, #0a6468 100%);
+    }
+    .hero canvas.koi { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+    .hero::after { /* a soft shade behind the words, so they read over the koi */
+      content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background: radial-gradient(640px 520px at 22% 48%, rgba(3, 30, 36, .55), transparent 70%);
+    }
+    .hero-grid { display: grid; grid-template-columns: 1.08fr .92fr; align-items: center; gap: 48px; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 10px; border-radius: 999px;
+      font-size: 13px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase;
+    }
+    .eyebrow i { width: 8px; height: 8px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 4px rgba(255, 138, 92, .25); }
+    .hero .eyebrow { background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); color: #dff8f3; }
+    .hero h1 { margin: 22px 0 22px; font-size: clamp(46px, 7.2vw, 92px); line-height: .98; text-shadow: 0 4px 30px rgba(0, 30, 36, .35); }
+    .hero h1 .gold {
+      display: block; background: linear-gradient(180deg, #ffeb94 8%, #ffc93f 50%, #ffa21f 92%) 0 0 / 100% .98em repeat-y; /* the same gold on every line */
+      -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 rgba(130, 70, 0, .35)) drop-shadow(0 10px 24px rgba(255, 190, 60, .25));
+    }
+    .hero .lead { max-width: 520px; font-size: clamp(17px, 1.6vw, 20px); color: #d8f2ee; text-shadow: 0 1px 14px rgba(3, 30, 36, .8); }
+    .stats { text-shadow: 0 1px 12px rgba(3, 30, 36, .7); }
+    .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 18px; margin-top: 34px; }
+    .stats { display: flex; flex-wrap: wrap; gap: 10px 30px; margin: 40px 0 0; padding: 0; list-style: none; }
+    .stats li { display: grid; }
+    .stats b { font-size: 30px; font-weight: 1000; letter-spacing: -.02em; line-height: 1; }
+    .stats span { font-size: 13px; font-weight: 800; color: #9fd7cf; text-transform: uppercase; letter-spacing: .08em; margin-top: 6px; }
+
+    /* phones */
+    .phone {
+      --w: 300px; position: relative; width: var(--w); padding: calc(var(--w) * .032); border-radius: calc(var(--w) * .15);
+      background: linear-gradient(150deg, #2c3d41, #0d1719 60%, #1b2a2d);
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .12), inset 0 0 0 calc(var(--w) * .01) #050a0b, 0 40px 80px -20px rgba(0, 18, 22, .7), 0 18px 34px -10px rgba(0, 0, 0, .35);
+    }
+    .phone .screen { position: relative; aspect-ratio: 390 / 844; border-radius: calc(var(--w) * .12); overflow: hidden; background: #7fcfc6; transform: translateZ(0); }
+    .phone .screen > img, .phone .screen > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .phone .screen > video { opacity: 0; transition: opacity .6s; }
+    .phone .screen > video.on { opacity: 1; }
+    .phone::after { /* a glass reflection */
+      content: ''; position: absolute; inset: calc(var(--w) * .032); border-radius: calc(var(--w) * .12); pointer-events: none;
+      background: linear-gradient(125deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, 0) 32%);
+    }
+    .hero-phone { position: relative; justify-self: center; }
+    .hero-phone .phone { --w: clamp(250px, 25vw, 330px); transform: rotate(4deg); animation: drift 9s ease-in-out infinite; }
+    @keyframes drift { 0%, 100% { transform: rotate(4deg) translateY(0); } 50% { transform: rotate(2.5deg) translateY(-12px); } }
+    .chip {
+      position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 18px;
+      background: #fffdf7; color: var(--ink); font-weight: 900; font-size: 15px; white-space: nowrap;
+      box-shadow: 0 16px 30px -10px rgba(0, 20, 25, .55), 0 3px 0 rgba(0, 0, 0, .08);
+      animation: bob 5s ease-in-out infinite;
+    }
+    .chip.combo { left: -60px; top: 14%; background: linear-gradient(180deg, #ff6b6b, #e5484d); color: #fff; box-shadow: 0 4px 0 #a52a2e, 0 16px 30px -10px rgba(120, 0, 0, .5); animation-delay: -1.5s; }
+    .chip.combo b { font-size: 22px; }
+    .chip.stars { right: -54px; bottom: 16%; animation-delay: -3s; }
+    .chip.stars svg { width: 20px; height: 20px; color: var(--gold-2); }
+    .chip.stars small { display: block; font-size: 12px; color: var(--ink-2); font-weight: 800; }
+    @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10px) rotate(1deg); } }
+    .scroll-cue { position: absolute; left: 50%; bottom: 74px; translate: -50% 0; width: 28px; height: 44px; border: 2px solid rgba(255, 255, 255, .45); border-radius: 999px; }
+    .scroll-cue::after { content: ''; position: absolute; left: 50%; top: 8px; width: 4px; height: 9px; margin-left: -2px; border-radius: 4px; background: #fff; animation: cue 1.8s ease-in-out infinite; }
+    @keyframes cue { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px); } }
+    .tap-hint { position: absolute; right: 24px; bottom: 26px; font-size: 13px; font-weight: 800; color: rgba(255, 255, 255, .6); letter-spacing: .04em; }
+    .wave { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 70px; color: var(--cream); }
+
+    /* ---------- sections ---------- */
+    section { position: relative; }
+    .sec { padding: 110px 0; }
+    .head { max-width: 720px; margin: 0 auto 56px; text-align: center; }
+    .head .eyebrow { background: #fff; color: var(--teal); box-shadow: 0 2px 0 rgba(13, 53, 50, .06), 0 8px 20px -10px rgba(13, 53, 50, .25); }
+    .head .eyebrow i { background: var(--teal); box-shadow: 0 0 0 4px rgba(21, 165, 148, .18); }
+    .head h2 { margin-top: 18px; font-size: clamp(36px, 5vw, 60px); }
+    .head p { margin-top: 18px; font-size: 19px; color: var(--ink-2); }
+
+    /* how to play */
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin: 0; padding: 0; list-style: none; }
+    .step { position: relative; background: var(--paper); border-radius: var(--radius); padding: 14px 14px 28px; box-shadow: 0 2px 0 rgba(13, 53, 50, .05), 0 30px 50px -30px rgba(13, 53, 50, .35); transition: transform .35s var(--ease-out), box-shadow .35s; }
+    .step:hover { transform: translateY(-6px); box-shadow: 0 2px 0 rgba(13, 53, 50, .05), 0 40px 60px -30px rgba(13, 53, 50, .45); }
+    .crop { position: relative; aspect-ratio: 4 / 3; border-radius: 20px; overflow: hidden; background: #8fd4cb; }
+    .crop img { position: absolute; left: 0; width: 100%; height: auto; top: 0; transform-origin: 50% 0; transform: translateY(var(--y, 0)) scale(var(--z, 1)); transition: transform .8s var(--ease-out); }
+    .step:hover .crop img { transform: translateY(var(--y, 0)) scale(calc(var(--z, 1) * 1.04)); }
+    .step h3 { display: flex; align-items: center; gap: 12px; margin: 22px 14px 8px; font-size: 25px; }
+    .step h3 span { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 12px; color: #fff; font-size: 18px; box-shadow: 0 3px 0 rgba(0, 0, 0, .15); }
+    .step:nth-child(1) h3 span { background: #ef4b4b; }
+    .step:nth-child(2) h3 span { background: #3a8ff0; }
+    .step:nth-child(3) h3 span { background: #f6b93b; }
+    .step p { margin: 0 14px; color: var(--ink-2); }
+
+    /* features bento */
+    .features { background: linear-gradient(180deg, var(--cream) 0%, var(--mint) 100%); }
+    .bento { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: minmax(150px, auto); gap: 22px; }
+    .card { position: relative; overflow: hidden; border-radius: var(--radius); padding: 34px; background: var(--paper); box-shadow: 0 2px 0 rgba(13, 53, 50, .05), 0 30px 50px -32px rgba(13, 53, 50, .35); }
+    .card h3 { font-size: 30px; }
+    .card p { margin-top: 12px; color: var(--ink-2); }
+    .card .tag { display: inline-block; margin-top: 18px; padding: 6px 12px; border-radius: 999px; background: var(--mint); color: var(--teal); font-size: 13px; font-weight: 900; letter-spacing: .04em; }
+    .c-combo { grid-column: span 4; background: linear-gradient(140deg, #ff8a5c 0%, #f4683f 45%, #e24a4f 100%); color: #fff; }
+    .c-combo p { color: #ffe7dc; max-width: 420px; }
+    .ladder { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 8px; margin: 30px 0 0; padding: 0; }
+    .c-combo::after { content: '×38'; position: absolute; right: -6px; bottom: -48px; font-size: 220px; font-weight: 1000; line-height: 1; letter-spacing: -.06em; color: rgba(255, 255, 255, .13); pointer-events: none; }
+    .ladder li { list-style: none; display: grid; justify-items: center; gap: 6px; }
+    .ladder b {
+      display: block; padding: 8px 12px; border-radius: 14px; background: #fff; color: #e24a4f; font-size: calc(13px + var(--i) * 1.5px); font-weight: 1000; white-space: nowrap;
+      box-shadow: 0 4px 0 rgba(120, 20, 20, .28); transform: rotate(calc(-4deg + var(--i) * 1.6deg));
+    }
+    .ladder small { font-size: 12px; font-weight: 900; color: #ffe0d2; letter-spacing: .04em; }
+    .in .ladder li { animation: pop .6s var(--ease-out) both; animation-delay: calc(.15s + var(--i) * .12s); }
+    @keyframes pop { from { opacity: 0; transform: translateY(18px) scale(.7); } }
+    .c-sanct { grid-column: span 2; grid-row: span 2; padding: 34px 34px 0; display: flex; flex-direction: column; background: linear-gradient(180deg, #0b4d55, #06363d); color: #fff; }
+    .c-sanct p { color: #bfe3dd; }
+    .c-sanct .tag { background: rgba(255, 255, 255, .12); color: var(--gold); align-self: flex-start; }
+    .c-sanct .phone { --w: 220px; margin: 30px auto -60px; transform: rotate(-3deg); }
+    .c-daily { grid-column: span 2; display: flex; flex-direction: column; padding-bottom: 0; }
+    .c-daily .crop { aspect-ratio: auto; height: 196px; margin: 22px -34px 0; border-radius: 0; background: #fffbf3; }
+    .c-solve { grid-column: span 2; background: linear-gradient(160deg, #fff6d9, #ffe9a6); }
+    .c-solve .big { font-size: 84px; font-weight: 1000; line-height: .9; letter-spacing: -.04em; color: #d48a00; }
+    .c-mini { grid-column: span 4; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; padding: 0; background: none; box-shadow: none; }
+    .mini { border-radius: 24px; padding: 24px; background: var(--paper); box-shadow: 0 2px 0 rgba(13, 53, 50, .05), 0 24px 40px -30px rgba(13, 53, 50, .35); }
+    .mini svg { width: 40px; height: 40px; }
+    .mini h3 { margin-top: 14px; font-size: 21px; }
+    .mini p { margin-top: 6px; font-size: 15px; color: var(--ink-2); }
+
+    /* pond twists */
+    .twists { color: #fff; background: radial-gradient(900px 500px at 85% 10%, rgba(41, 178, 168, .35), transparent 60%), linear-gradient(180deg, #06404a, #042a31); overflow: hidden; }
+    .twists .head .eyebrow { background: rgba(255, 255, 255, .1); color: var(--aqua); box-shadow: none; border: 1px solid rgba(255, 255, 255, .16); }
+    .twists .head .eyebrow i { background: var(--aqua); box-shadow: 0 0 0 4px rgba(127, 230, 214, .2); }
+    .twists .head p { color: #a9d8d0; }
+    .twist-grid { display: grid; grid-template-columns: 1fr 320px; gap: 50px; align-items: center; }
+    .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 0; padding: 0; list-style: none; }
+    .tile {
+      display: grid; grid-template-columns: 56px 1fr; gap: 4px 16px; align-items: start; padding: 20px; border-radius: 22px;
+      background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); transition: background .25s, transform .35s var(--ease-out), border-color .25s;
+    }
+    .tile:hover { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); transform: translateY(-4px); }
+    .tile svg { grid-row: span 3; width: 56px; height: 56px; }
+    .tile h3 { font-size: 20px; line-height: 1.15; }
+    .tile small { font-size: 12px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+    .tile p { font-size: 15px; line-height: 1.45; color: #b8ddd7; }
+    .tile.boost small { color: var(--aqua); }
+    .twist-phone .phone { --w: 300px; margin-inline: auto; transform: rotate(-3deg); }
+    .marquee { margin-top: 80px; }
+    .marquee p { text-align: center; color: #a9d8d0; font-weight: 800; }
+    .marquee .track { display: flex; gap: 14px; width: max-content; margin-top: 22px; animation: slide 42s linear infinite; }
+    .marquee:hover .track { animation-play-state: paused; }
+    .marquee .track span { padding: 12px 20px; border-radius: 16px; font-weight: 900; font-size: 18px; white-space: nowrap; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); }
+    .marquee .track span:nth-child(3n+1) { color: var(--gold); }
+    .marquee .track span:nth-child(3n+2) { color: var(--sakura); }
+    .marquee .track span:nth-child(3n) { color: var(--aqua); }
+    .marquee-mask { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+    @keyframes slide { to { transform: translateX(calc(-50% - 7px)); } }
+
+    /* the journey */
+    .journey { background: linear-gradient(180deg, var(--cream), #fff1f5 100%); }
+    .journey-grid { display: grid; grid-template-columns: 340px 1fr; gap: 70px; align-items: center; }
+    .journey .phone { --w: 300px; margin-inline: auto; transform: rotate(-2deg); }
+    .journey .head { margin: 0 0 34px; text-align: left; }
+    .river { position: relative; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 18px; margin: 0; padding: 0; list-style: none; }
+    .river li {
+      --c: #3fbf8f; display: flex; align-items: center; gap: 14px; padding: 12px 16px 12px 12px; border-radius: 18px; background: #fff;
+      box-shadow: 0 2px 0 rgba(13, 53, 50, .04), 0 16px 30px -24px rgba(13, 53, 50, .4); opacity: 0; transform: translateY(16px);
+      transition: opacity .6s var(--ease-out), transform .6s var(--ease-out);
+    }
+    .in .river li { opacity: 1; transform: none; transition-delay: calc(var(--i) * 60ms); }
+    .river i { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: 14px; font-style: normal; font-size: 22px; background: color-mix(in srgb, var(--c) 18%, #fff); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 45%, #fff); }
+    .river b { display: block; font-size: 17px; line-height: 1.2; }
+    .river small { color: var(--ink-2); font-weight: 800; font-size: 13px; }
+    .river li:last-child { background: linear-gradient(120deg, #fff, #ffe8e3); }
+    .perks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; padding: 0; list-style: none; }
+    .perks li { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; background: #fff; font-weight: 800; font-size: 15px; box-shadow: 0 10px 20px -16px rgba(13, 53, 50, .5); }
+    .perks svg { width: 18px; height: 18px; color: var(--gold-2); }
+
+    /* screenshots */
+    .gallery-wrap { position: relative; }
+    .gallery { display: flex; gap: 26px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 20px max(20px, (100vw - var(--wrap)) / 2) 40px; scrollbar-width: none; overscroll-behavior-x: contain; }
+    .gallery::-webkit-scrollbar { display: none; }
+    .gallery figure { margin: 0; flex: none; scroll-snap-align: center; text-align: center; }
+    .gallery .phone { --w: 250px; transition: transform .4s var(--ease-out); }
+    .gallery figure:hover .phone { transform: translateY(-8px); }
+    .gallery figcaption { margin-top: 18px; font-weight: 900; font-size: 17px; }
+    .gallery figcaption small { display: block; color: var(--ink-2); font-weight: 700; font-size: 14px; }
+    .arrows { display: flex; justify-content: center; gap: 12px; }
+    .arrows button { width: 52px; height: 52px; border-radius: 50%; border: 0; cursor: pointer; background: #fff; color: var(--ink); box-shadow: 0 3px 0 rgba(13, 53, 50, .12), 0 12px 24px -12px rgba(13, 53, 50, .4); transition: transform .2s var(--ease-out); }
+    .arrows button:hover { transform: translateY(-2px); }
+    .arrows button:active { transform: translateY(2px); }
+    .arrows svg { width: 22px; height: 22px; margin: auto; }
+
+    /* plays in the browser */
+    .browser-band { padding: 40px 0 120px; }
+    .band { display: grid; grid-template-columns: .9fr 1.1fr; gap: 56px; align-items: center; padding: 56px; border-radius: 36px; background: linear-gradient(135deg, #ffe3ec 0%, #ffd2c1 100%); overflow: hidden; }
+    .band h2 { font-size: clamp(34px, 4.2vw, 52px); }
+    .band p { margin: 16px 0 30px; font-size: 19px; color: #6b4a4f; }
+    .window { border-radius: 18px; overflow: hidden; background: #fff; box-shadow: 0 40px 70px -30px rgba(120, 40, 50, .5), 0 0 0 1px rgba(0, 0, 0, .05); transform: perspective(1400px) rotateY(-8deg) rotateX(3deg); transition: transform .6s var(--ease-out); }
+    .band:hover .window { transform: perspective(1400px) rotateY(-3deg) rotateX(1deg); }
+    .window .bar { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; background: #f3eeea; }
+    .window .bar i { width: 12px; height: 12px; border-radius: 50%; background: #ff6b5f; }
+    .window .bar i:nth-child(2) { background: #ffbe2e; } .window .bar i:nth-child(3) { background: #2aca44; }
+    .window .bar span { margin-left: 12px; padding: 4px 14px; border-radius: 8px; background: #fff; font-size: 13px; color: #8a7f7a; font-weight: 700; }
+    .window img { aspect-ratio: 16 / 9; width: 100%; height: auto; }
+
+    /* final call */
+    .final { position: relative; isolation: isolate; overflow: hidden; color: #fff; text-align: center; padding: 150px 0 140px; background: linear-gradient(180deg, #0a6468, #053640); }
+    .final canvas.koi { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+    .final h2 { font-size: clamp(44px, 7vw, 84px); text-shadow: 0 4px 30px rgba(0, 30, 36, .4); }
+    .final p { margin: 20px auto 0; max-width: 520px; font-size: 20px; color: #cdece7; }
+    .final .cta-row { justify-content: center; }
+    .final .wave { top: -1px; bottom: auto; transform: scaleY(-1); }
+
+    footer { background: var(--deep); color: #9cc9c2; padding: 54px 0 calc(40px + env(safe-area-inset-bottom)); font-size: 15px; }
+    footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 22px 40px; }
+    footer nav { display: flex; flex-wrap: wrap; gap: 8px 26px; }
+    footer a { color: #e3f5f1; text-decoration: none; font-weight: 800; }
+    footer a:hover { color: var(--gold); }
+    footer .brand { font-size: 20px; }
+
+    /* reveal on scroll */
+    [data-reveal] { opacity: 0; transform: translateY(34px); transition: opacity .9s var(--ease-out), transform .9s var(--ease-out); transition-delay: var(--d, 0s); }
+    [data-reveal].in { opacity: 1; transform: none; }
+    .no-js [data-reveal], .no-js .river li { opacity: 1; transform: none; }
+
+    /* ---------- smaller screens ---------- */
+    @media (max-width: 1100px) {
+      .bento { grid-template-columns: repeat(4, 1fr); }
+      .c-combo { grid-column: span 4; }
+      .c-sanct { grid-column: span 2; grid-row: span 2; }
+      .c-daily, .c-solve { grid-column: span 2; }
+      .c-mini { grid-column: span 4; }
+      .twist-grid { grid-template-columns: 1fr; }
+      .twist-phone { display: none; }
+    }
+    @media (max-width: 900px) {
+      .hero { padding-top: calc(110px + env(safe-area-inset-top)); min-height: 0; }
+      .hero-grid { grid-template-columns: 1fr; text-align: center; gap: 70px; }
+      .hero .lead { margin-inline: auto; }
+      .cta-row, .stats { justify-content: center; }
+      .hero::after { background: radial-gradient(520px 420px at 50% 28%, rgba(3, 30, 36, .5), transparent 70%); }
+      .hero-phone .phone { --w: 270px; }
+      .chip.combo { left: -40px; } .chip.stars { right: -40px; }
+      .scroll-cue, .tap-hint { display: none; }
+      .steps { grid-template-columns: 1fr; max-width: 520px; margin-inline: auto; }
+      .journey-grid { grid-template-columns: 1fr; gap: 50px; }
+      .journey .head { text-align: center; margin-inline: auto; }
+      .journey .perks { justify-content: center; }
+      .band { grid-template-columns: 1fr; padding: 40px 28px; text-align: center; }
+      .window { transform: none; }
+      .band:hover .window { transform: none; }
+      .sec { padding: 84px 0; }
+    }
+    @media (max-width: 640px) {
+      body { font-size: 16px; }
+      .wrap { width: min(var(--wrap), 100% - 32px); }
+      .hero h1 { font-size: clamp(42px, 12.5vw, 60px); }
+      .btn { min-height: 54px; padding: 0 24px; font-size: 17px; }
+      .cta-row { flex-direction: column; align-items: stretch; max-width: 340px; margin-inline: auto; }
+      .store { justify-content: center; }
+      .stats { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; gap: 18px 48px; }
+      .stats b { font-size: 26px; }
+      .chip { font-size: 13px; padding: 8px 12px; }
+      .chip.combo { left: -22px; } .chip.stars { right: -26px; }
+      .chip.combo b { font-size: 18px; }
+      .head { margin-bottom: 40px; }
+      .head p { font-size: 17px; }
+      .bento { grid-template-columns: 1fr; gap: 16px; }
+      .c-combo, .c-sanct, .c-daily, .c-solve, .c-mini { grid-column: auto; grid-row: auto; }
+      .card { padding: 28px 24px; }
+      .c-sanct { padding-bottom: 0; }
+      .c-daily .crop { margin-inline: -24px; }
+      .c-mini { grid-template-columns: 1fr; gap: 12px; }
+      .mini { display: grid; grid-template-columns: 40px 1fr; gap: 2px 14px; align-items: center; padding: 18px 20px; }
+      .mini svg { grid-row: span 2; }
+      .mini h3 { margin-top: 0; font-size: 19px; }
+      .mini p { margin-top: 0; }
+      .tiles { grid-template-columns: 1fr; }
+      .river { grid-template-columns: 1fr; }
+      .gallery { gap: 18px; }
+      .gallery .phone { --w: 220px; }
+      .final { padding: 120px 0 110px; }
+      footer .wrap { flex-direction: column; text-align: center; }
+      footer nav { justify-content: center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+      [data-reveal], .river li { opacity: 1; transform: none; }
+    }
   </style>
 </head>
-<body>
-<main>
-  <img class="icon" src="icon.svg" alt="" />
-  <h1>Koi <span>Rush</span></h1>
-  <p>A koi puzzle game. Tap a koi to swim it out of the pond, sort it into the matching bowl, and plan ahead so the
-  lily pads never fill up. Endless levels, and a clock to beat for 3 stars.</p>
-  <div class="links">
-    <!-- Fill in the links you have, delete the rest. -->
-    <a href="play/">Play in your browser</a>
-    <a href="https://play.google.com/store/apps/details?id=com.koidrift.game">Get it on Google Play</a>
+<body class="no-js">
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.6v12.8c0 .9 1 1.4 1.7.9l9.4-6.4a1.1 1.1 0 0 0 0-1.8L9.7 4.7C9 4.2 8 4.7 8 5.6Z"/></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24"><path fill="currentColor" d="M4.2 2.6c-.2.2-.3.6-.3 1v16.8c0 .4.1.8.3 1l9.5-9.4-9.5-9.4Zm10.7 8.2 2.7-2.7-11-6.3c-.3-.2-.7-.2-1-.1l9.3 9.1Zm0 2.4-9.3 9.1c.3.1.7.1 1-.1l11-6.3-2.7-2.7Zm3.9-4.5-3 3 3 2.9 3.2-1.8c.9-.5.9-1.8 0-2.3l-3.2-1.8Z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 2.8Z"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-chest" viewBox="0 0 24 24"><path fill="currentColor" d="M4 9a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1H4V9Zm0 3h7v2h2v-2h7v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6Z"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path fill="currentColor" d="M20 4c-9 0-15 4.5-15 11 0 1.4.4 2.7 1 3.8L4.3 20.5l1.2 1.2 1.7-1.7c1.1.7 2.4 1 3.8 1C17.5 21 21 14 20 4Z"/></symbol>
+</svg>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Koi Rush, back to the top"><img src="icon.svg" alt="" width="38" height="38" />Koi <em>Rush</em></a>
+    <ul id="menu">
+      <li><a href="#how">How to play</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#twists">Twists</a></li>
+      <li><a href="#ponds">Ponds</a></li>
+      <li><a href="#screens">Screens</a></li>
+      <li class="menu-play"><a class="btn" href="play/"><svg><use href="#i-play"/></svg>Play free in your browser</a></li>
+    </ul>
+    <a class="btn small" href="play/"><svg><use href="#i-play"/></svg>Play free</a>
+    <button class="menu-btn" id="menu-btn" aria-label="Open the menu" aria-expanded="false" aria-controls="menu"><svg><use href="#i-menu"/></svg></button>
   </div>
-  <footer>
-    <a href="privacy.html">Privacy policy</a> · Contact: <a href="mailto:hello@fernpal.com">hello@fernpal.com</a>
-  </footer>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <canvas class="koi" id="hero-pond" aria-hidden="true" data-quiet=".hero-copy"></canvas>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow"><i></i>Free koi puzzle · Android &amp; web</span>
+        <h1>Untangle the pond. <span class="gold">Beat the clock.</span></h1>
+        <p class="lead">Tap a koi and it swims straight ahead. Guide every one into the bowl of its color before the lily pads fill up. Calm to look at, and quick to get your heart racing.</p>
+        <div class="cta-row">
+          <a class="btn shine" href="play/"><svg><use href="#i-play"/></svg>Play free in your browser</a>
+          <!-- When the app is live on Google Play, swap this span for:
+               <a class="store" href="https://play.google.com/store/apps/details?id=com.koidrift.game"> ... <small>Get it on</small><b>Google Play</b> -->
+          <span class="store soon" role="note"><svg><use href="#i-store"/></svg><span><small>Coming soon</small><b>Google Play</b></span></span>
+        </div>
+        <ul class="stats" aria-label="Koi Rush in numbers">
+          <li><b>200</b><span>Levels</span></li>
+          <li><b>10</b><span>Themed ponds</span></li>
+          <li><b>112</b><span>Koi to collect</span></li>
+          <li><b>Free</b><span>No account</span></li>
+        </ul>
+      </div>
+      <div class="hero-phone">
+        <div class="phone">
+          <div class="screen">
+            <img src="media/home.webp" width="624" height="1350" alt="The Koi Rush home screen: a pond with lily pads, koi and the Play button" fetchpriority="high" />
+            <video id="hero-video" muted playsinline loop preload="none" aria-label="Koi Rush gameplay: clearing level 47 with a combo of 38" data-src="media/gameplay.mp4"></video>
+          </div>
+        </div>
+        <span class="chip combo" aria-hidden="true"><b>×24</b> Legendary!</span>
+        <span class="chip stars" aria-hidden="true"><svg><use href="#i-star"/></svg><svg><use href="#i-star"/></svg><svg><use href="#i-star"/></svg><span>Lightning fast!<small>Cleared with 2:13 left</small></span></span>
+      </div>
+    </div>
+    <span class="tap-hint" aria-hidden="true">Tap the water</span>
+    <a class="scroll-cue" href="#how" aria-label="Scroll to How to play"></a>
+    <svg class="wave" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M0 38c120-20 240-30 360-18s240 40 360 38 240-34 360-40 240 12 360 22v30H0Z"/></svg>
+  </section>
+
+  <section class="sec" id="how">
+    <div class="wrap">
+      <div class="head" data-reveal>
+        <span class="eyebrow"><i></i>How to play</span>
+        <h2>One tap to learn. A whole pond to master.</h2>
+      </div>
+      <ol class="steps">
+        <li class="step" data-reveal>
+          <div class="crop"><img src="media/level-lotus.webp" width="624" height="1350" loading="lazy" decoding="async" alt="Koi facing different ways in a pond, with stones and lotus buds" style="--y:-44%;--z:1.18" /></div>
+          <h3><span>1</span>Tap a koi</h3>
+          <p>Every koi faces one way. Tap it and it swims straight out, as long as nothing is in its path.</p>
+        </li>
+        <li class="step" data-reveal style="--d:.1s">
+          <div class="crop"><img src="media/level-royal.webp" width="624" height="1350" loading="lazy" decoding="async" alt="Two bowls on a wooden tray filling with koi, and lily pads below them" style="--y:-6%;--z:1.12" /></div>
+          <h3><span>2</span>Fill the bowls</h3>
+          <p>It swims into the bowl of its color, or rests on a lily pad until its bowl comes up.</p>
+        </li>
+        <li class="step" data-reveal style="--d:.2s">
+          <div class="crop"><img src="media/win.webp" width="624" height="1350" loading="lazy" decoding="async" alt="The win screen: Lightning fast! with three stars and 21 coins" style="--y:-17%;--z:1.16" /></div>
+          <h3><span>3</span>Beat the clock</h3>
+          <p>Keep the lily pads free and finish fast for 3 stars and bonus coins. No lives, so try again any time.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec features" id="features">
+    <div class="wrap">
+      <div class="head" data-reveal>
+        <span class="eyebrow"><i></i>Why players stay</span>
+        <h2>More than a puzzle</h2>
+        <p>Quick to pick up for a minute, and deep enough to keep you coming back for the next pond.</p>
+      </div>
+      <div class="bento">
+        <article class="card c-combo" data-reveal>
+          <h3>Arcade combos</h3>
+          <p>Chain quick moves back to back and the pond cheers you on. From Speedy! up, every new combo adds seconds to the clock.</p>
+          <ol class="ladder" aria-label="Combo levels">
+            <li style="--i:0"><b>Quick!</b><small>×3</small></li>
+            <li style="--i:1"><b>Speedy!</b><small>×5 · +1s</small></li>
+            <li style="--i:2"><b>Lightning!</b><small>×8 · +2s</small></li>
+            <li style="--i:3"><b>Unstoppable!</b><small>×12 · +2s</small></li>
+            <li style="--i:4"><b>Koi Frenzy!</b><small>×16 · +3s</small></li>
+            <li style="--i:5"><b>Legendary!</b><small>×20 · +3s</small></li>
+          </ol>
+        </article>
+        <article class="card c-sanct" data-reveal style="--d:.1s">
+          <h3>Your own Koi Sanctuary</h3>
+          <p>Every koi you earn lives in your pond. They grow while you're away, and can have babies with new colors and patterns.</p>
+          <span class="tag">112 varieties to collect</span>
+          <div class="phone"><div class="screen"><img src="media/sanctuary.webp" width="624" height="1350" loading="lazy" decoding="async" alt="The Koi Sanctuary: patterned koi swimming in a stone-ringed pond" /></div></div>
+        </article>
+        <article class="card c-solve" data-reveal>
+          <div class="big">200</div>
+          <h3>levels, all solvable</h3>
+          <p>Every level is checked to have a way out. The obvious move just isn't always the right one.</p>
+        </article>
+        <article class="card c-daily" data-reveal style="--d:.1s">
+          <h3>A new Daily Pond</h3>
+          <p>The same pond for every player, every day. Clear it to grow your streak and welcome a rare koi.</p>
+          <div class="crop"><img src="media/daily.webp" width="624" height="1350" loading="lazy" decoding="async" alt="The Daily Pond: a six-day streak, one freeze, and today's rare koi" style="--y:-54%;--z:1" /></div>
+        </article>
+        <div class="c-mini">
+          <article class="mini" data-reveal>
+            <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#ffe1d6"/><path d="M20 30s-9-5.6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.4-9 12-9 12Z" fill="#f4683f"/></svg>
+            <h3>No lives</h3>
+            <p>Retry a level as often as you like. No waiting.</p>
+          </article>
+          <article class="mini" data-reveal style="--d:.08s">
+            <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#e3ecff"/><circle cx="14" cy="16" r="4" fill="#3a8ff0"/><path d="M26 12l4.5 7.8h-9Z" fill="#9d68e0"/><rect x="11" y="23" width="7" height="7" rx="1.5" fill="#3fbf5f"/><path d="M26 22l4 4-4 4-4-4Z" fill="#f6b93b"/></svg>
+            <h3>Colorblind mode</h3>
+            <p>A symbol on every koi color, switched on in one tap.</p>
+          </article>
+          <article class="mini" data-reveal style="--d:.16s">
+            <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#dcf5ec"/><path d="M12 24a5 5 0 0 1 1.3-9.8A7 7 0 0 1 26.5 15 4.5 4.5 0 0 1 27 24Z" fill="#15a594"/><path d="M11 29l18-18" stroke="#dcf5ec" stroke-width="4" stroke-linecap="round"/><path d="M11 29l18-18" stroke="#0b5d64" stroke-width="2" stroke-linecap="round"/></svg>
+            <h3>Works offline</h3>
+            <p>Your progress stays on your device. No account needed.</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec twists" id="twists">
+    <div class="wrap">
+      <div class="head" data-reveal>
+        <span class="eyebrow"><i></i>Pond twists</span>
+        <h2>Just when you've got it, the pond changes</h2>
+        <p>New pieces arrive as you swim deeper, each one turning the puzzle on its head.</p>
+      </div>
+      <div class="twist-grid">
+        <ul class="tiles">
+          <li class="tile" data-reveal>
+            <svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="18" fill="#2b4f55"/><path d="M15 33c-1-6 3-12 9-14 5-2 11-1 14 3 4 4 4 10 0 14-4 3-10 4-15 3-4-1-7-3-8-6Z" fill="#9aa7ad"/><path d="M19 27c2-4 6-6 10-6" stroke="#d6dde0" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M28 36c3 0 6-1 8-3" stroke="#5f6e74" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+            <small>From level 8</small><h3>Stones</h3><p>They never move. Koi can't swim through, so plan around them.</p>
+          </li>
+          <li class="tile" data-reveal style="--d:.05s">
+            <svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="18" fill="#3b3470"/><path d="M17 23a12 12 0 0 1 20-5" stroke="#fff" stroke-width="3.6" stroke-linecap="round" fill="none"/><path d="M38 12l-.5 7.2-7-1.6" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M39 33a12 12 0 0 1-20 5" stroke="#fff" stroke-width="3.6" stroke-linecap="round" fill="none"/><path d="M18 44l.5-7.2 7 1.6" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><ellipse cx="28" cy="28" rx="7" ry="4" fill="#f77fb0"/></svg>
+            <small>From level 11</small><h3>Spinner koi</h3><p>They turn a quarter each time another koi leaves. Free them while they face open water.</p>
+          </li>
+          <li class="tile" data-reveal style="--d:.1s">
+            <svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="18" fill="#1e5a7a"/><rect x="13" y="13" width="30" height="30" rx="8" fill="#bfe9ff" opacity=".9"/><path d="M18 20l6-5M18 27l11-9" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><text x="34" y="40" font-family="Nunito,sans-serif" font-weight="900" font-size="14" fill="#1e5a7a">2</text></svg>
+            <small>From level 14</small><h3>Frozen koi</h3><p>Ice melts a little each time another koi swims away.</p>
+          </li>
+          <li class="tile" data-reveal style="--d:.15s">
+            <svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="18" fill="#3e4b60"/><path d="M12 28l-5-6q2 6 0 12Z" fill="#a9b7c9"/><path d="M47 28c0-6-9-9-17-9-7 0-14 4-18 9 4 5 11 9 18 9 8 0 17-3 17-9Z" fill="#8d9db3"/><text x="29" y="34" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="1000" font-size="17" fill="#fff">?</text></svg>
+            <small>From level 22</small><h3>Mystery koi</h3><p>Their color stays hidden until nothing blocks their way.</p>
+          </li>
+          <li class="tile" data-reveal style="--d:.2s">
+            <svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="18" fill="#2f5a36"/><ellipse cx="43" cy="28" rx="5" ry="4" fill="#8fbf6a"/><ellipse cx="26" cy="28" rx="15" ry="12" fill="#6b7f3a"/><path d="M26 18l6 5v8l-6 5-6-5v-8Z" fill="#8a9c4d" stroke="#56662c" stroke-width="1.6"/><circle cx="45" cy="27" r="1.2" fill="#1b2a10"/></svg>
+            <small>From level 27</small><h3>Turtles</h3><p>A turtle paddles along its lane. Time your move to cross it.</p>
+          </li>
+          <li class="tile" data-reveal style="--d:.25s">
+            <svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="18" fill="#6a2f52"/><path d="M28 40c-6-3-8-9-6-16 4 2 6 6 6 16Z" fill="#ff9cc2"/><path d="M28 40c6-3 8-9 6-16-4 2-6 6-6 16Z" fill="#ff9cc2"/><path d="M28 40c-3-6-3-13 0-21 3 8 3 15 0 21Z" fill="#ffd0e2"/><path d="M28 40c-8 0-13-4-15-9 6-1 11 2 15 9ZM28 40c8 0 13-4 15-9-6-1-11 2-15 9Z" fill="#f77fb0"/></svg>
+            <small>From level 33</small><h3>Lotus buds</h3><p>A bud holds its koi until a bowl of the bud's color is filled.</p>
+          </li>
+          <li class="tile" data-reveal style="--d:.3s">
+            <svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="18" fill="#6a4a10"/><path d="M14 38l-2-17 9 7 7-11 7 11 9-7-2 17Z" fill="#ffd15c" stroke="#c98a12" stroke-width="2" stroke-linejoin="round"/><rect x="14" y="38" width="28" height="5" rx="2" fill="#f6b93b"/><circle cx="28" cy="31" r="2.6" fill="#e5484d"/></svg>
+            <small>From level 47</small><h3>Royal koi</h3><p>They swim only into their own bowl, never onto a lily pad.</p>
+          </li>
+          <li class="tile boost" data-reveal style="--d:.35s">
+            <svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="18" fill="#1d6b8a"/><path d="M28 13a10 10 0 0 0-6 18c1.2 1 2 2.3 2 3.8V36h8v-1.2c0-1.5.8-2.8 2-3.8a10 10 0 0 0-6-18Z" fill="#ffd15c"/><rect x="23.5" y="38" width="9" height="4" rx="2" fill="#fff"/><path d="M28 19v8m-4-4h8" stroke="#c98a12" stroke-width="2.6" stroke-linecap="round"/></svg>
+            <small>Stuck?</small><h3>Boosters</h3><p>Undo a move, scoop out a blocked koi, add a waiting spot or ask for a hint.</p>
+          </li>
+        </ul>
+        <div class="twist-phone" data-reveal>
+          <div class="phone"><div class="screen"><img src="media/level-turtle.webp" width="624" height="1350" loading="lazy" decoding="async" alt="Level 27: a turtle crossing the pond between koi, stones and a spinner koi" /></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="marquee" data-reveal>
+      <p class="wrap">Hard and Super Hard levels push one twist to the limit:</p>
+      <div class="marquee-mask">
+        <div class="track" aria-label="Hard level twists">
+          <span>Rock Maze</span><span>Whirlpool</span><span>Deep Freeze</span><span>Fog</span><span>Turtle Crossing</span><span>Lotus Lock</span><span>Stone Gates</span><span>Royal Court</span><span>Deep Roots</span><span>Frozen Fog</span><span>Clockwork Maze</span><span>Narrow Stream</span><span>Royal Garden</span>
+          <span aria-hidden="true">Rock Maze</span><span aria-hidden="true">Whirlpool</span><span aria-hidden="true">Deep Freeze</span><span aria-hidden="true">Fog</span><span aria-hidden="true">Turtle Crossing</span><span aria-hidden="true">Lotus Lock</span><span aria-hidden="true">Stone Gates</span><span aria-hidden="true">Royal Court</span><span aria-hidden="true">Deep Roots</span><span aria-hidden="true">Frozen Fog</span><span aria-hidden="true">Clockwork Maze</span><span aria-hidden="true">Narrow Stream</span><span aria-hidden="true">Royal Garden</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec journey" id="ponds">
+    <div class="wrap journey-grid">
+      <div data-reveal>
+        <div class="phone"><div class="screen"><img src="media/map.webp" width="624" height="1350" loading="lazy" decoding="async" alt="The level map: a winding river through Sakura Springs with starred levels and a Hard level" /></div></div>
+      </div>
+      <div>
+        <div class="head" data-reveal>
+          <span class="eyebrow"><i></i>The journey</span>
+          <h2>10 ponds. 200 levels.</h2>
+          <p>Swim from Lily Lagoon all the way to Dragon's Pool, earning stars on the level map as you go.</p>
+        </div>
+        <div data-reveal>
+          <ol class="river">
+            <li style="--c:#3fbf8f;--i:0"><i>🪷</i><span><b>Lily Lagoon</b><small>Levels 1–20</small></span></li>
+            <li style="--c:#5aa83c;--i:1"><i>🎋</i><span><b>Bamboo Brook</b><small>Levels 21–40</small></span></li>
+            <li style="--c:#f77fb0;--i:2"><i>🌸</i><span><b>Sakura Springs</b><small>Levels 41–60</small></span></li>
+            <li style="--c:#e8743b;--i:3"><i>🍁</i><span><b>Maple Falls</b><small>Levels 61–80</small></span></li>
+            <li style="--c:#9d68e0;--i:4"><i>🌺</i><span><b>Lotus Lake</b><small>Levels 81–100</small></span></li>
+            <li style="--c:#4e6bd6;--i:5"><i>🌙</i><span><b>Moonlight Marsh</b><small>Levels 101–120</small></span></li>
+            <li style="--c:#1f9c8f;--i:6"><i>🍃</i><span><b>Jade Gardens</b><small>Levels 121–140</small></span></li>
+            <li style="--c:#6f8aa6;--i:7"><i>⛰️</i><span><b>Misty Mountain</b><small>Levels 141–160</small></span></li>
+            <li style="--c:#e0a21b;--i:8"><i>⛩️</i><span><b>Golden Temple</b><small>Levels 161–180</small></span></li>
+            <li style="--c:#d9453b;--i:9"><i>🐉</i><span><b>Dragon's Pool</b><small>Levels 181–200</small></span></li>
+          </ol>
+          <ul class="perks">
+            <li><svg><use href="#i-chest"/></svg>A treasure chest at the end of every pond</li>
+            <li><svg><use href="#i-star"/></svg>Hard and Super Hard levels</li>
+            <li><svg><use href="#i-leaf"/></svg>New koi skins and pond scenes</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="screens" style="padding-bottom:40px">
+    <div class="wrap">
+      <div class="head" data-reveal>
+        <span class="eyebrow"><i></i>Screenshots</span>
+        <h2>See the pond up close</h2>
+      </div>
+    </div>
+    <div class="gallery-wrap" data-reveal>
+      <div class="gallery" id="gallery" tabindex="0" aria-label="Screenshots, scroll sideways for more">
+        <figure><div class="phone"><div class="screen"><img src="media/level-royal.webp" width="624" height="1350" loading="lazy" decoding="async" alt="Level 47 in the sakura pond, with spinner koi, mystery koi and a combo of 14" /></div></div><figcaption>Combos and spinners<small>Level 47, Sakura Springs</small></figcaption></figure>
+        <figure><div class="phone"><div class="screen"><img src="media/home.webp" width="624" height="1350" loading="lazy" decoding="async" alt="The home screen with the Sanctuary and the Daily Pond" /></div></div><figcaption>Your home pond<small>Sanctuary and Daily Pond one tap away</small></figcaption></figure>
+        <figure><div class="phone"><div class="screen"><img src="media/level-lotus.webp" width="624" height="1350" loading="lazy" decoding="async" alt="Level 33 with lotus buds, ice and stones" /></div></div><figcaption>Lotus buds<small>Fill the right bowl to open them</small></figcaption></figure>
+        <figure><div class="phone"><div class="screen"><img src="media/level-turtle.webp" width="624" height="1350" loading="lazy" decoding="async" alt="Level 27 in the autumn pond with a turtle" /></div></div><figcaption>Turtle crossing<small>Time every move</small></figcaption></figure>
+        <figure><div class="phone"><div class="screen"><img src="media/map.webp" width="624" height="1350" loading="lazy" decoding="async" alt="The level map along a winding river" /></div></div><figcaption>The level map<small>Stars, Hard and Super Hard levels</small></figcaption></figure>
+        <figure><div class="phone"><div class="screen"><img src="media/sanctuary.webp" width="624" height="1350" loading="lazy" decoding="async" alt="The Koi Sanctuary pond" /></div></div><figcaption>Koi Sanctuary<small>Raise and breed your koi</small></figcaption></figure>
+        <figure><div class="phone"><div class="screen"><img src="media/daily.webp" width="624" height="1350" loading="lazy" decoding="async" alt="The Daily Pond with a six-day streak" /></div></div><figcaption>Daily Pond<small>A new pond every day</small></figcaption></figure>
+        <figure><div class="phone"><div class="screen"><img src="media/win.webp" width="624" height="1350" loading="lazy" decoding="async" alt="Lightning fast! Three stars and 21 coins" /></div></div><figcaption>Lightning fast!<small>Three stars and a speed bonus</small></figcaption></figure>
+      </div>
+      <div class="arrows"><button type="button" data-dir="-1" aria-label="Previous screenshots"><svg><use href="#i-left"/></svg></button><button type="button" data-dir="1" aria-label="Next screenshots"><svg><use href="#i-right"/></svg></button></div>
+    </div>
+  </section>
+
+  <section class="browser-band">
+    <div class="wrap">
+      <div class="band" data-reveal>
+        <div>
+          <h2>No download needed</h2>
+          <p>Koi Rush plays right in your browser, on a computer or a phone. Your progress is saved as you go.</p>
+          <a class="btn" href="play/"><svg><use href="#i-play"/></svg>Play now</a>
+        </div>
+        <div class="window">
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>koirush.fernpal.com/play</span></div>
+          <img src="media/desktop.webp" width="1600" height="900" loading="lazy" decoding="async" alt="Koi Rush in a desktop browser: the bowls on the left, the pond in the middle and the boosters on the right" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="final" id="download">
+    <svg class="wave" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--cream)" d="M0 38c120-20 240-30 360-18s240 40 360 38 240-34 360-40 240 12 360 22v30H0Z"/></svg>
+    <canvas class="koi" id="final-pond" aria-hidden="true" data-quiet="#download .wrap > *"></canvas>
+    <div class="wrap" data-reveal>
+      <h2>Your pond is waiting.</h2>
+      <p>Free to play. No account. Just you, the koi and the clock.</p>
+      <div class="cta-row">
+        <a class="btn shine" href="play/"><svg><use href="#i-play"/></svg>Play free in your browser</a>
+        <span class="store soon" role="note"><svg><use href="#i-store"/></svg><span><small>Coming soon</small><b>Google Play</b></span></span>
+      </div>
+    </div>
+  </section>
 </main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="icon.svg" alt="" width="38" height="38" />Koi <em>Rush</em></a>
+    <nav aria-label="Footer">
+      <a href="play/">Play in your browser</a>
+      <a href="privacy.html">Privacy policy</a>
+      <a href="mailto:hello@fernpal.com">hello@fernpal.com</a>
+    </nav>
+    <small>© <span id="year">2026</span> Fernpal. Made with care for koi everywhere.</small>
+  </div>
+</footer>
+
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

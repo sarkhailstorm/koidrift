@@ -5,16 +5,32 @@ export const DR = [-1, 0, 1, 0]; // up, right, down, left
 export const DC = [0, 1, 0, -1];
 export const EMPTY = -1;
 export const STONE = -2;
+export const TURTLE = -3; // a turtle paddling along its lane (never stored in `cells`)
 export const BOWL_SIZE = 3;
+// A turtle moves one cell every `period` ms: it glides for the first part of the step, then rests.
+export const TURTLE_GLIDE = 0.45;
+
+/** Cells of a turtle lane: a whole row or a whole column of the pond, kept free of koi and stones. */
+export function laneCells(t, rows, cols) {
+  const out = [];
+  if (t.axis === 'row') for (let c = 0; c < cols; c++) out.push(t.index * cols + c);
+  else for (let r = 0; r < rows; r++) out.push(r * cols + t.index);
+  return out;
+}
 
 export class Game {
   /**
    * @param {object} level  output of generateLevel()
-   * @param {{recordHistory?: boolean}} opts
+   * @param {{recordHistory?: boolean, live?: boolean}} opts  live: turtles block taps as they pass
+   *   (the real game). Without it the rules are timeless: a turtle lane can always be crossed by
+   *   waiting, which is how the generator, the bots and the hint solver see it.
    */
   constructor(level, opts = {}) {
     this.level = level;
     this.recordHistory = opts.recordHistory !== false;
+    this.live = !!opts.live;
+    this.clock = 0; // ms of turtle time (advanced by the game while the level is on screen)
+    this.turtles = (level.turtles || []).map((t) => ({ ...t, cells: laneCells(t, level.rows, level.cols) }));
     this.reset();
   }
 
@@ -32,6 +48,8 @@ export class Game {
       ice: f.ice || 0,
       mystery: !!f.mystery,
       spin: !!f.spin, // turns a quarter clockwise each time another koi leaves the pond
+      lotus: f.lotus ?? -1, // closed lotus bud: opens once a bowl of this color is filled
+      royal: !!f.royal, // swims only straight into a bowl of its color, never onto a lily pad
       revealed: !f.mystery,
       loc: 'pond', // pond | hold | bowl | done
       bowl: -1,
@@ -61,18 +79,67 @@ export class Game {
     return [Math.floor(cell / this.cols), cell % this.cols];
   }
 
-  /** First thing in the fish's way, or null if the path to the edge is clear. */
-  blocker(f) {
+  /**
+   * First thing in the fish's way, or null if the path to the edge is clear. With `now` set (a live
+   * game), a turtle that is in the way at this moment blocks too.
+   */
+  blocker(f, now = false) {
     let [r, c] = this.rc(f.cell);
     let dist = 0;
+    const tc = now && this.live && this.turtles.length ? this.turtleCells() : null;
     for (;;) {
       r += DR[f.dir];
       c += DC[f.dir];
       dist++;
       if (r < 0 || c < 0 || r >= this.rows || c >= this.cols) return null;
-      const v = this.cells[r * this.cols + c];
-      if (v !== EMPTY) return { cell: r * this.cols + c, dist, id: v };
+      const cell = r * this.cols + c;
+      const v = this.cells[cell];
+      if (v !== EMPTY) return { cell, dist, id: v };
+      if (tc && tc.has(cell)) return { cell, dist, id: TURTLE };
     }
+  }
+
+  // ---------- turtles ----------
+
+  /** Advance turtle time (ms). */
+  advance(ms) {
+    this.clock += ms;
+  }
+
+  /** Where turtle i is: `from`/`to` lane positions, `u` 0..1 through the glide, and its heading. */
+  turtleState(i, clock = this.clock) {
+    const t = this.turtles[i];
+    const m = t.cells.length;
+    const cyc = 2 * (m - 1);
+    const time = Math.max(0, clock + t.offset);
+    const s = Math.floor(time / t.period);
+    const frac = (time % t.period) / t.period;
+    const at = (k) => {
+      const q = ((k % cyc) + cyc) % cyc;
+      return q < m ? q : cyc - q;
+    };
+    const from = at(s);
+    const to = at(s + 1);
+    const u = Math.min(1, frac / TURTLE_GLIDE);
+    return { from, to, u, gliding: frac < TURTLE_GLIDE, dir: to > from ? 1 : -1, pos: from + (to - from) * u };
+  }
+
+  /** Cells turtles block right now: both cells while one glides, its own cell while it rests. */
+  turtleCells() {
+    const out = new Set();
+    this.turtles.forEach((t, i) => {
+      const st = this.turtleState(i);
+      out.add(t.cells[st.to]);
+      if (st.gliding) out.add(t.cells[st.from]);
+    });
+    return out;
+  }
+
+  /** A lotus-locked koi waits until a bowl of the lotus color has been filled. */
+  isLocked(f) {
+    if (f.lotus < 0) return false;
+    for (const b of this.bowls) if (b.done && b.color === f.lotus) return false;
+    return true;
   }
 
   /** Cells to travel until outside the pond. */
@@ -86,8 +153,14 @@ export class Game {
     }
   }
 
+  /** A royal koi waits in the pond until a bowl of its color is active: it never waits on a lily pad. */
+  isProud(f) {
+    return f.royal && this.bowlSlotFor(f.color) < 0;
+  }
+
+  /** The koi can be tapped out right now. */
   isFree(f) {
-    return f.loc === 'pond' && f.ice === 0 && !this.blocker(f);
+    return f.loc === 'pond' && f.ice === 0 && !this.isLocked(f) && !this.isProud(f) && !this.blocker(f);
   }
 
   freeFish() {
@@ -141,8 +214,10 @@ export class Game {
     const f = this.fish[id];
     if (!f || f.loc !== 'pond') return { ok: false, events: [] };
     if (f.ice > 0) return { ok: false, reason: 'frozen', events: [{ type: 'frozen', id }] };
-    const b = this.blocker(f);
-    if (b) return { ok: false, reason: 'blocked', events: [{ type: 'bump', id, dist: b.dist, blockerId: b.id }] };
+    if (this.isLocked(f)) return { ok: false, reason: 'locked', events: [{ type: 'locked', id, color: f.lotus }] };
+    const b = this.blocker(f, true);
+    if (b) return { ok: false, reason: 'blocked', events: [{ type: 'bump', id, dist: b.dist, blockerId: b.id, cell: b.cell }] };
+    if (this.isProud(f)) return { ok: false, reason: 'royal', events: [{ type: 'royal', id, color: f.color }] };
     const dest = this.destinationFor(f.color);
     if (!dest) {
       this.status = 'failed';
@@ -235,6 +310,51 @@ export class Game {
     return true;
   }
 
+  /** An independent copy of the current position, without history (hints and solvers). */
+  clone() {
+    const g = Object.create(Game.prototype);
+    g.level = this.level;
+    g.recordHistory = false;
+    g.live = false;
+    g.clock = this.clock;
+    g.turtles = this.turtles;
+    g.rows = this.rows;
+    g.cols = this.cols;
+    g.cells = this.cells.slice();
+    g.fish = this.fish.map((f) => ({ ...f }));
+    g.bowls = this.bowls.map((b) => ({ ...b }));
+    g.activeCount = this.activeCount;
+    g.nextBowl = this.nextBowl;
+    g.active = this.active.slice();
+    g.holdSize = this.holdSize;
+    g.hold = this.hold.slice();
+    g.removed = this.removed;
+    g.moves = this.moves;
+    g.status = this.status;
+    g.failReason = this.failReason;
+    g.history = [];
+    return g;
+  }
+
+  /** The position `k` moves ago, as a clone (k <= history length). */
+  cloneBack(k) {
+    const g = this.clone();
+    const s = this.history[this.history.length - k];
+    if (!s) return null;
+    g.cells = s.cells.slice();
+    g.fish = s.fish.map((f) => ({ ...f }));
+    g.bowls = s.bowls.map((b) => ({ ...b }));
+    g.active = s.active.slice();
+    g.nextBowl = s.nextBowl;
+    g.hold = s.hold.slice();
+    while (g.hold.length < g.holdSize) g.hold.push(EMPTY);
+    g.removed = s.removed;
+    g.moves = s.moves;
+    g.status = 'playing';
+    g.failReason = null;
+    return g;
+  }
+
   // ---------- internals ----------
 
   _snapshot() {
@@ -290,7 +410,12 @@ export class Game {
 
   _completeBowl(k, events) {
     const b = this.bowls[this.active[k]];
+    const first = !this.bowls.some((o) => o.done && o.color === b.color);
     b.done = true;
+    if (first) {
+      const ids = this.fish.filter((fi) => fi.loc === 'pond' && fi.lotus === b.color).map((fi) => fi.id);
+      if (ids.length) events.push({ type: 'bloom', ids, color: b.color });
+    }
     for (const fi of this.fish) if (fi.bowl === b.id) fi.loc = 'done';
     events.push({ type: 'bowlDone', bowlId: b.id, k });
     if (this.nextBowl >= this.bowls.length) {
